@@ -39,6 +39,12 @@ type Snapshot = {
 
 const PAGE_SIZE = 5;
 
+const NOTIFICATION_LABEL: Record<string, string> = {
+  SENT: "Email sent",
+  FAILED: "Email failed",
+  PENDING: "Email pending",
+};
+
 function formatDate(iso: string) {
   const d = new Date(iso);
   return d.toLocaleString(undefined, {
@@ -101,92 +107,140 @@ export default function DashboardPage() {
     return map;
   }, [snapshot, search, serviceFilter]);
 
+  const totalLeads = useMemo(
+    () => (snapshot?.providers ?? []).reduce((sum, p) => sum + p.totalLeadsReceived, 0),
+    [snapshot]
+  );
+
+  const filteredTotal = useMemo(
+    () => Object.values(filteredByProvider).reduce((sum, leads) => sum + leads.length, 0),
+    [filteredByProvider]
+  );
+
+  const filtersActive = search.trim() !== "" || serviceFilter !== "all";
+
+  function clearFilters() {
+    setSearch("");
+    setServiceFilter("all");
+    setPages({});
+  }
+
   return (
     <div>
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Provider Dashboard</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            All eight providers — leads, quotas and remaining capacity, live from the database.
+          <p className="eyebrow">Operations</p>
+          <h1 className="mt-2 text-[28px] font-semibold leading-tight text-ink">
+            Provider dashboard
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-muted">
+            Lead volume, quota usage and remaining capacity across all eight providers.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 font-semibold text-emerald-700 ring-1 ring-emerald-200">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
-            Live · auto-updates every 2s
+
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted">
+          <span className="badge badge-success">
+            <span className="dot" />
+            Live
           </span>
-          {snapshot && (
-            <span className="text-slate-500">Updated {formatDate(snapshot.generatedAt)}</span>
-          )}
+          <span>Auto-refresh · 2s</span>
+          {snapshot && <span className="tabular-nums">Updated {formatDate(snapshot.generatedAt)}</span>}
         </div>
       </div>
 
       {error && (
-        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-          {error}
+        <div className="notice notice-danger mb-5">
+          <p className="text-sm font-medium text-ink">Dashboard unavailable</p>
+          <p className="mt-1 text-sm text-soft">{error}</p>
         </div>
       )}
 
       {snapshot && (
-        <div className="mb-5 grid gap-3 sm:grid-cols-3">
-          <div className="card p-4">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Providers</p>
-            <p className="mt-1 text-2xl font-bold text-slate-900">{snapshot.providers.length}</p>
-          </div>
-          <div className="card p-4">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-              Pending allocations
-            </p>
-            <p className="mt-1 text-2xl font-bold text-amber-600">{snapshot.pendingAllocations}</p>
-          </div>
-          <div className="card p-4">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-              Failed notifications
-            </p>
-            <p className="mt-1 text-2xl font-bold text-red-600">{snapshot.failedNotifications}</p>
-          </div>
+        <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <SummaryCard label="Providers" value={snapshot.providers.length} />
+          <SummaryCard label="Leads distributed" value={totalLeads} />
+          <SummaryCard
+            label="Pending allocations"
+            value={snapshot.pendingAllocations}
+            tone={snapshot.pendingAllocations > 0 ? "warning" : "default"}
+          />
+          <SummaryCard
+            label="Failed notifications"
+            value={snapshot.failedNotifications}
+            tone={snapshot.failedNotifications > 0 ? "danger" : "default"}
+          />
         </div>
       )}
 
-      <div className="card mb-6 flex flex-col gap-3 p-4 sm:flex-row sm:items-end">
-        <div className="flex-1">
-          <label htmlFor="search" className="mb-1 block text-xs font-semibold text-slate-600">
-            Search leads (name, mobile, city, description)
-          </label>
-          <input
-            id="search"
-            className="input"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPages({});
-            }}
-            placeholder="Search…"
-          />
-        </div>
-        <div className="sm:w-64">
-          <label htmlFor="serviceFilter" className="mb-1 block text-xs font-semibold text-slate-600">
-            Filter by service
-          </label>
-          <select
-            id="serviceFilter"
-            className="input"
-            value={serviceFilter}
-            onChange={(e) => {
-              setServiceFilter(e.target.value);
-              setPages({});
-            }}
-          >
-            <option value="all">All services</option>
-            <option value="1">Service 1</option>
-            <option value="2">Service 2</option>
-            <option value="3">Service 3</option>
-          </select>
+      <div className="card mb-6 p-4">
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_200px_auto] sm:items-end">
+          <div>
+            <label htmlFor="search" className="label">
+              Search leads
+            </label>
+            <div className="relative">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted-light)]"
+              >
+                <circle cx="7" cy="7" r="4.25" />
+                <path d="m10.5 10.5 3 3" strokeLinecap="round" />
+              </svg>
+              <input
+                id="search"
+                className="input pl-9"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPages({});
+                }}
+                placeholder="Name, mobile, city or description"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="serviceFilter" className="label">
+              Service
+            </label>
+            <select
+              id="serviceFilter"
+              className="input"
+              value={serviceFilter}
+              onChange={(e) => {
+                setServiceFilter(e.target.value);
+                setPages({});
+              }}
+            >
+              <option value="all">All services</option>
+              <option value="1">Service 1</option>
+              <option value="2">Service 2</option>
+              <option value="3">Service 3</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-3 pb-0.5">
+            <span className="text-xs text-muted tabular-nums">
+              {filteredTotal} {filteredTotal === 1 ? "lead" : "leads"}
+            </span>
+            {filtersActive && (
+              <button type="button" className="btn btn-secondary btn-sm" onClick={clearFilters}>
+                Clear
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
       {!snapshot && !error && (
-        <div className="card p-10 text-center text-sm text-slate-500">Loading dashboard…</div>
+        <div className="card p-10 text-center">
+          <p className="text-sm font-medium text-ink">Loading dashboard</p>
+          <p className="mt-1 text-xs text-muted">Fetching the latest data from the database…</p>
+        </div>
       )}
 
       <div className="grid gap-5 xl:grid-cols-2">
@@ -197,140 +251,134 @@ export default function DashboardPage() {
           const pageLeads = leads.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
           const pct = Math.min(100, Math.round((p.used / Math.max(1, p.monthlyQuota)) * 100));
           const full = p.remaining === 0;
+          const barTone = full ? "progress-danger" : pct >= 70 ? "progress-warning" : "";
 
           return (
-            <section key={p.id} className="card flex flex-col p-5" data-provider-id={p.id}>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-bold text-slate-900">{p.name}</h2>
+            <section key={p.id} className="card flex flex-col" data-provider-id={p.id}>
+              <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
+                <div className="min-w-0">
+                  <h2 className="text-[15px] font-semibold text-ink">{p.name}</h2>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {p.services.map((s) => (
-                      <span
-                        key={s}
-                        className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700"
-                      >
+                      <span key={s} className="badge badge-neutral">
                         {s}
                       </span>
                     ))}
                   </div>
                 </div>
-                <div className="flex flex-col items-end gap-1.5">
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                      p.active
-                        ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
-                        : "bg-slate-100 text-slate-500 ring-1 ring-slate-200"
-                    }`}
-                  >
+                <div className="flex shrink-0 flex-col items-end gap-1.5">
+                  <span className={p.active ? "badge badge-success" : "badge badge-neutral"}>
                     {p.active ? "Active" : "Inactive"}
                   </span>
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                    className={
                       p.subscriptionStatus === "ACTIVE"
-                        ? "bg-violet-50 text-violet-700 ring-1 ring-violet-200"
-                        : "bg-slate-100 text-slate-500 ring-1 ring-slate-200"
-                    }`}
+                        ? "badge badge-accent"
+                        : "badge badge-neutral"
+                    }
                   >
-                    Subscription: {p.subscriptionStatus}
+                    {p.subscriptionStatus === "ACTIVE" ? "Subscribed" : "No subscription"}
                   </span>
                 </div>
               </div>
 
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <Stat label="Monthly quota" value={String(p.monthlyQuota)} />
-                <Stat label="Total received" value={String(p.totalLeadsReceived)} />
-                <Stat label="Used this period" value={String(p.used)} />
-                <Stat
-                  label="Remaining quota"
-                  value={String(p.remaining)}
-                  tone={full ? "danger" : "ok"}
-                />
-              </div>
-
-              <div className="mt-3">
-                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                  <div
-                    className={`h-2 rounded-full transition-all ${
-                      full ? "bg-red-500" : pct > 70 ? "bg-amber-500" : "bg-indigo-500"
-                    }`}
-                    style={{ width: `${pct}%` }}
+              <div className="px-5 pt-4">
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  <Stat label="Monthly quota" value={String(p.monthlyQuota)} />
+                  <Stat label="Total received" value={String(p.totalLeadsReceived)} />
+                  <Stat label="Used this period" value={String(p.used)} />
+                  <Stat
+                    label="Remaining"
+                    value={String(p.remaining)}
+                    tone={full ? "danger" : "default"}
                   />
+                </div>
+
+                <div className="mt-3.5">
+                  <div className="mb-1.5 flex items-center justify-between text-xs text-muted">
+                    <span>Quota usage</span>
+                    <span className="tabular-nums">
+                      {p.used} of {p.monthlyQuota}
+                    </span>
+                  </div>
+                  <div className={`progress ${barTone}`}>
+                    <span style={{ width: `${pct}%` }} />
+                  </div>
                 </div>
               </div>
 
-              <div className="mt-5 flex-1">
-                <div className="mb-2 flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-slate-800">
-                    Received leads{" "}
-                    <span className="font-normal text-slate-500">
-                      ({leads.length}
-                      {leads.length !== p.totalLeadsReceived ? ` of ${p.totalLeadsReceived}` : ""})
-                    </span>
-                  </h3>
+              <div className="flex-1 px-5 pb-5 pt-5">
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <h3 className="text-[13px] font-semibold text-ink">Received leads</h3>
+                  <span className="text-xs text-muted tabular-nums">
+                    {leads.length}
+                    {leads.length !== p.totalLeadsReceived ? ` of ${p.totalLeadsReceived}` : ""}
+                  </span>
                 </div>
 
                 {pageLeads.length === 0 ? (
-                  <p className="rounded-lg border border-dashed border-slate-200 p-4 text-center text-sm text-slate-400">
-                    {p.totalLeadsReceived === 0 ? "No leads received yet." : "No leads match your filters."}
-                  </p>
+                  <div className="rounded-[6px] border border-dashed border-line px-4 py-6 text-center">
+                    <p className="text-xs text-muted">
+                      {p.totalLeadsReceived === 0
+                        ? "No leads received yet."
+                        : "No leads match the current filters."}
+                    </p>
+                  </div>
                 ) : (
-                  <ul className="space-y-2.5">
+                  <ul className="divide-line">
                     {pageLeads.map((l) => (
-                      <li
-                        key={l.assignmentId}
-                        className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 text-sm"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-semibold text-slate-900">
-                            {l.customerName}{" "}
-                            <span className="font-normal text-slate-500">· {l.mobile}</span>
-                          </span>
-                          <span className="flex items-center gap-1.5">
-                            <span className="rounded-full bg-white px-2 py-0.5 text-xs font-medium text-indigo-700 ring-1 ring-indigo-100">
-                              {l.serviceName}
-                            </span>
+                      <li key={l.assignmentId} className="py-3 first:pt-0 last:pb-0">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-[13px] font-medium leading-5 text-ink">
+                              {l.customerName}
+                              <span className="font-normal text-muted"> · {l.mobile}</span>
+                            </p>
+                            <p className="mt-0.5 text-xs text-muted">
+                              {l.city} · Received {formatDate(l.assignedAt)}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            <span className="badge badge-neutral">{l.serviceName}</span>
                             <span
-                              className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                              className={
                                 l.notificationStatus === "SENT"
-                                  ? "bg-emerald-50 text-emerald-700"
+                                  ? "badge badge-success"
                                   : l.notificationStatus === "FAILED"
-                                    ? "bg-red-50 text-red-700"
-                                    : "bg-slate-100 text-slate-600"
-                              }`}
+                                    ? "badge badge-danger"
+                                    : "badge badge-neutral"
+                              }
                             >
-                              Email: {l.notificationStatus}
+                              {NOTIFICATION_LABEL[l.notificationStatus] ?? l.notificationStatus}
                             </span>
-                          </span>
+                          </div>
                         </div>
-                        <p className="mt-1 text-slate-700">{l.description}</p>
-                        <p className="mt-1 text-xs text-slate-500">
-                          City: {l.city} · Received: {formatDate(l.assignedAt)}
-                        </p>
+                        <p className="mt-1.5 text-[13px] leading-5 text-soft">{l.description}</p>
                       </li>
                     ))}
                   </ul>
                 )}
 
                 {leads.length > PAGE_SIZE && (
-                  <div className="mt-3 flex items-center justify-between text-xs text-slate-600">
+                  <div className="mt-4 flex items-center justify-between border-t border-line pt-3 text-xs text-muted">
                     <button
                       type="button"
-                      className="btn btn-secondary px-3 py-1"
+                      className="btn btn-secondary btn-sm"
                       disabled={page <= 1}
                       onClick={() => setPages((s) => ({ ...s, [p.id]: page - 1 }))}
                     >
-                      ← Prev
+                      Previous
                     </button>
-                    <span>
+                    <span className="tabular-nums">
                       Page {page} of {pageCount}
                     </span>
                     <button
                       type="button"
-                      className="btn btn-secondary px-3 py-1"
+                      className="btn btn-secondary btn-sm"
                       disabled={page >= pageCount}
                       onClick={() => setPages((s) => ({ ...s, [p.id]: page + 1 }))}
                     >
-                      Next →
+                      Next
                     </button>
                   </div>
                 )}
@@ -343,21 +391,47 @@ export default function DashboardPage() {
   );
 }
 
+function SummaryCard({
+  label,
+  value,
+  tone = "default",
+}: {
+  label: string;
+  value: number;
+  tone?: "default" | "warning" | "danger";
+}) {
+  const valueColor =
+    tone === "danger"
+      ? "text-[var(--danger)]"
+      : tone === "warning"
+        ? "text-[var(--warning)]"
+        : "text-ink";
+
+  return (
+    <div className="card px-4 py-3.5">
+      <p className="stat-label">{label}</p>
+      <p className={`mt-1 text-[22px] font-semibold leading-tight tabular-nums ${valueColor}`}>
+        {value}
+      </p>
+    </div>
+  );
+}
+
 function Stat({
   label,
   value,
-  tone,
+  tone = "default",
 }: {
   label: string;
   value: string;
-  tone?: "ok" | "danger";
+  tone?: "default" | "danger";
 }) {
   return (
-    <div className="rounded-lg bg-slate-50 px-3 py-2">
-      <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</p>
+    <div className="stat">
+      <p className="stat-label">{label}</p>
       <p
-        className={`mt-0.5 text-lg font-bold ${
-          tone === "danger" ? "text-red-600" : "text-slate-900"
+        className={`stat-value ${
+          tone === "danger" ? "text-[var(--danger)]" : "text-ink"
         }`}
       >
         {value}

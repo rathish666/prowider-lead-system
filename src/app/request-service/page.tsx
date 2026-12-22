@@ -13,6 +13,27 @@ type SubmitResponse = {
   notification?: { sent: number; failed: number } | null;
 };
 
+const STEPS = [
+  {
+    title: "Submit your requirement",
+    body: "Share your contact details, city and the service you need.",
+  },
+  {
+    title: "We match three providers",
+    body: "Eligible providers are selected by service, availability and remaining monthly quota.",
+  },
+  {
+    title: "Providers contact you",
+    body: "Your enquiry is delivered to each selected provider so they can follow up directly.",
+  },
+];
+
+const COVERAGE = [
+  { service: "Home deep cleaning", providers: "Providers 1–4" },
+  { service: "AC repair & servicing", providers: "Providers 5–8" },
+  { service: "Plumbing & electrical works", providers: "All providers" },
+];
+
 export default function RequestServicePage() {
   const [form, setForm] = useState({
     customerName: "",
@@ -50,156 +71,238 @@ export default function RequestServicePage() {
     }
   }
 
+  const noticeTone = !result
+    ? ""
+    : !result.ok
+      ? "notice-danger"
+      : result.status === "ASSIGNED"
+        ? "notice-success"
+        : "notice-warning";
+
   return (
-    <div className="mx-auto max-w-2xl">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900">Request a Service</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Submit your enquiry and we will automatically connect you with up to three relevant
-          service providers.
+    <div>
+      <header className="mb-8 max-w-2xl">
+        <p className="eyebrow">Customer enquiry</p>
+        <h1 className="mt-2 text-[28px] font-semibold leading-tight text-ink">
+          Request a service
+        </h1>
+        <p className="mt-2 text-sm leading-6 text-muted">
+          Tell us what you need. Your enquiry is validated, saved and distributed to three matching
+          providers in one step.
         </p>
-      </div>
+      </header>
 
-      <form onSubmit={onSubmit} className="card space-y-4 p-6">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="customerName" className="mb-1 block text-sm font-medium text-slate-700">
-              Customer Name
-            </label>
-            <input
-              id="customerName"
-              className="input"
-              value={form.customerName}
-              onChange={(e) => update("customerName", e.target.value)}
-              placeholder="e.g. Priya Sharma"
-              required
-              minLength={2}
-              maxLength={80}
-            />
-          </div>
-          <div>
-            <label htmlFor="mobile" className="mb-1 block text-sm font-medium text-slate-700">
-              Mobile Number
-            </label>
-            <input
-              id="mobile"
-              className="input"
-              value={form.mobile}
-              onChange={(e) => update("mobile", e.target.value.replace(/\D/g, "").slice(0, 10))}
-              placeholder="10-digit mobile number"
-              inputMode="numeric"
-              pattern="[6-9][0-9]{9}"
-              required
-            />
-            <p className="mt-1 text-xs text-slate-500">
-              The same mobile number can enquire once per service type.
-            </p>
-          </div>
-          <div>
-            <label htmlFor="city" className="mb-1 block text-sm font-medium text-slate-700">
-              City
-            </label>
-            <input
-              id="city"
-              className="input"
-              value={form.city}
-              onChange={(e) => update("city", e.target.value)}
-              placeholder="e.g. Chennai"
-              required
-              minLength={2}
-              maxLength={60}
-            />
-          </div>
-          <div>
-            <label htmlFor="serviceId" className="mb-1 block text-sm font-medium text-slate-700">
-              Service Type
-            </label>
-            <select
-              id="serviceId"
-              className="input"
-              value={form.serviceId}
-              onChange={(e) => update("serviceId", e.target.value)}
-              required
-            >
-              <option value="1">Service 1 — Home deep cleaning</option>
-              <option value="2">Service 2 — AC repair &amp; servicing</option>
-              <option value="3">Service 3 — Plumbing &amp; electrical works</option>
-            </select>
-          </div>
-        </div>
-
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div>
-          <label htmlFor="description" className="mb-1 block text-sm font-medium text-slate-700">
-            Description of the Requirement
-          </label>
-          <textarea
-            id="description"
-            className="input min-h-28"
-            value={form.description}
-            onChange={(e) => update("description", e.target.value)}
-            placeholder="Tell us what you need..."
-            required
-            minLength={5}
-            maxLength={2000}
-          />
-        </div>
+          <form onSubmit={onSubmit} className="card">
+            <div className="border-b border-line px-6 py-4">
+              <h2 className="text-sm font-semibold text-ink">Enquiry details</h2>
+              <p className="mt-0.5 text-xs text-muted">All fields are required.</p>
+            </div>
 
-        <button type="submit" className="btn btn-primary w-full sm:w-auto" disabled={submitting}>
-          {submitting ? "Submitting…" : "Submit Enquiry"}
-        </button>
-      </form>
+            <div className="space-y-5 p-6">
+              <div className="grid gap-5 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="customerName" className="label">
+                    Customer name
+                  </label>
+                  <input
+                    id="customerName"
+                    className="input"
+                    value={form.customerName}
+                    onChange={(e) => update("customerName", e.target.value)}
+                    placeholder="e.g. Priya Sharma"
+                    autoComplete="name"
+                    required
+                    minLength={2}
+                    maxLength={80}
+                  />
+                </div>
 
-      {result && (
-        <div
-          role="status"
-          className={`mt-6 rounded-xl border p-5 text-sm ${
-            !result.ok
-              ? "border-red-200 bg-red-50 text-red-800"
-              : result.status === "ASSIGNED"
-                ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                : "border-amber-200 bg-amber-50 text-amber-900"
-          }`}
-        >
-          {!result.ok ? (
-            <>
-              <p className="font-semibold">Enquiry not submitted</p>
-              <p className="mt-1">{result.error}</p>
-            </>
-          ) : result.status === "ASSIGNED" ? (
-            <>
-              <p className="font-semibold">Enquiry #{result.enquiryId} submitted successfully</p>
-              <p className="mt-1">Distributed to exactly 3 providers:</p>
-              <ul className="mt-2 flex flex-wrap gap-2">
-                {result.assignedTo?.map((a) => (
-                  <li
-                    key={a.providerId}
-                    className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200"
+                <div>
+                  <label htmlFor="mobile" className="label">
+                    Mobile number
+                  </label>
+                  <input
+                    id="mobile"
+                    className="input"
+                    value={form.mobile}
+                    onChange={(e) => update("mobile", e.target.value.replace(/\D/g, "").slice(0, 10))}
+                    placeholder="10-digit mobile number"
+                    inputMode="numeric"
+                    autoComplete="tel-national"
+                    pattern="[6-9][0-9]{9}"
+                    required
+                  />
+                  <p className="hint">10 digits, starting with 6–9. One enquiry per service.</p>
+                </div>
+
+                <div>
+                  <label htmlFor="city" className="label">
+                    City
+                  </label>
+                  <input
+                    id="city"
+                    className="input"
+                    value={form.city}
+                    onChange={(e) => update("city", e.target.value)}
+                    placeholder="e.g. Chennai"
+                    autoComplete="address-level2"
+                    required
+                    minLength={2}
+                    maxLength={60}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="serviceId" className="label">
+                    Service type
+                  </label>
+                  <select
+                    id="serviceId"
+                    className="input"
+                    value={form.serviceId}
+                    onChange={(e) => update("serviceId", e.target.value)}
+                    required
                   >
-                    {a.providerName}
-                  </li>
-                ))}
-              </ul>
-              {result.notification && result.notification.failed > 0 && (
-                <p className="mt-3 text-amber-800">
-                  Lead saved, but {result.notification.failed} notification(s) failed and will be
-                  retried.
+                    <option value="1">Service 1 — Home deep cleaning</option>
+                    <option value="2">Service 2 — AC repair &amp; servicing</option>
+                    <option value="3">Service 3 — Plumbing &amp; electrical works</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="description" className="label">
+                  Description of the requirement
+                </label>
+                <textarea
+                  id="description"
+                  className="input min-h-32"
+                  value={form.description}
+                  onChange={(e) => update("description", e.target.value)}
+                  placeholder="Describe the work, timing and any access details."
+                  required
+                  minLength={5}
+                  maxLength={2000}
+                />
+                <div className="mt-1 flex items-center justify-between text-xs text-muted">
+                  <span>At least 5 characters.</span>
+                  <span className="tabular-nums">{form.description.length} / 2000</span>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-3 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs text-muted">
+                  The same mobile number can enquire once per service type.
                 </p>
-              )}
-            </>
-          ) : (
-            <>
-              <p className="font-semibold">
-                Enquiry #{result.enquiryId} saved — Pending allocation
-              </p>
-              <p className="mt-1">{result.pendingReason}</p>
-              <p className="mt-1 text-xs">
-                Allocation rules were not violated. The lead will be allocated when the required
-                providers become eligible.
-              </p>
-            </>
+                <button
+                  type="submit"
+                  className="btn btn-primary w-full sm:w-auto"
+                  disabled={submitting}
+                >
+                  {submitting ? "Submitting…" : "Submit enquiry"}
+                </button>
+              </div>
+            </div>
+          </form>
+
+          {result && (
+            <div role="status" aria-live="polite" className={`notice mt-6 ${noticeTone}`}>
+              <div className="flex items-start gap-3">
+                <span
+                  className={`dot mt-1.5 ${
+                    !result.ok
+                      ? "text-[var(--danger)]"
+                      : result.status === "ASSIGNED"
+                        ? "text-[var(--success)]"
+                        : "text-[var(--warning)]"
+                  }`}
+                />
+                <div className="min-w-0 flex-1">
+                  {!result.ok ? (
+                    <>
+                      <p className="text-sm font-semibold text-ink">Enquiry not submitted</p>
+                      <p className="mt-1 text-sm leading-6 text-soft">{result.error}</p>
+                    </>
+                  ) : result.status === "ASSIGNED" ? (
+                    <>
+                      <p className="text-sm font-semibold text-ink">
+                        Enquiry #{result.enquiryId} submitted
+                      </p>
+                      <p className="mt-1 text-sm leading-6 text-soft">
+                        Distributed to three providers:
+                      </p>
+                      <ul className="mt-2 flex flex-wrap gap-1.5">
+                        {result.assignedTo?.map((a) => (
+                          <li key={a.providerId} className="badge badge-neutral">
+                            {a.providerName}
+                          </li>
+                        ))}
+                      </ul>
+                      {result.notification && result.notification.failed > 0 && (
+                        <p className="mt-3 text-sm leading-6 text-[var(--warning)]">
+                          The lead was saved, but {result.notification.failed} notification
+                          {result.notification.failed === 1 ? "" : "s"} failed and will be retried.
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm font-semibold text-ink">
+                        Enquiry #{result.enquiryId} saved — pending allocation
+                      </p>
+                      <p className="mt-1 text-sm leading-6 text-soft">{result.pendingReason}</p>
+                      <p className="mt-2 rounded-[5px] border border-line bg-[var(--surface-muted)] px-3 py-2 text-xs leading-5 text-muted">
+                        No allocation rule was broken. The lead will be distributed automatically
+                        once the required providers become eligible again.
+                      </p>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
           )}
         </div>
-      )}
+
+        <aside className="space-y-5">
+          <section className="card p-5">
+            <h2 className="text-sm font-semibold text-ink">How distribution works</h2>
+            <ol className="mt-4 space-y-4">
+              {STEPS.map((step, index) => (
+                <li key={step.title} className="flex gap-3">
+                  <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border border-line text-[10px] font-semibold text-muted">
+                    {index + 1}
+                  </span>
+                  <div>
+                    <p className="text-[13px] font-medium leading-5 text-ink">{step.title}</p>
+                    <p className="mt-0.5 text-xs leading-5 text-muted">{step.body}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          <section className="card p-5">
+            <h2 className="text-sm font-semibold text-ink">Service coverage</h2>
+            <ul className="mt-3 divide-line">
+              {COVERAGE.map((item) => (
+                <li
+                  key={item.service}
+                  className="flex items-center justify-between gap-3 py-2 text-[13px] first:pt-0 last:pb-0"
+                >
+                  <span className="text-soft">{item.service}</span>
+                  <span className="shrink-0 text-xs text-muted">{item.providers}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 border-t border-line pt-3 text-xs leading-5 text-muted">
+              Each provider receives at most 10 leads per month. When a required provider is at
+              capacity, the enquiry is held rather than assigned incorrectly.
+            </p>
+          </section>
+        </aside>
+      </div>
     </div>
   );
 }

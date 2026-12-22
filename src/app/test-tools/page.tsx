@@ -72,6 +72,23 @@ const PAYMENT_MODES: { mode: string; label: string; danger?: boolean }[] = [
   { mode: "invalid-signature", label: "Test invalid webhook signature", danger: true },
 ];
 
+function formatDateTime(iso: string) {
+  return new Date(iso).toLocaleString(undefined, {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function formatTime(iso: string) {
+  return new Date(iso).toLocaleTimeString(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
 export default function TestToolsPage() {
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [password, setPassword] = useState("");
@@ -226,27 +243,38 @@ export default function TestToolsPage() {
   function retry(target: "notifications" | "allocations" | "all", label: string) {
     void run(label, async () => {
       const data = await postJson("/api/test-tools/retry", { target });
-      return { message: data.message as string, details: { notifications: data.notifications, allocations: data.allocations } };
+      return {
+        message: data.message as string,
+        details: { notifications: data.notifications, allocations: data.allocations },
+      };
     });
   }
 
   if (authed === null) {
-    return <div className="card p-10 text-center text-sm text-slate-500">Checking access…</div>;
+    return (
+      <div className="mx-auto max-w-sm">
+        <div className="card px-6 py-10 text-center">
+          <p className="text-sm font-medium text-ink">Checking access</p>
+          <p className="mt-1 text-xs text-muted">Verifying your admin session…</p>
+        </div>
+      </div>
+    );
   }
 
   if (!authed) {
     return (
-      <div className="mx-auto max-w-md">
-        <form onSubmit={login} className="card space-y-4 p-6">
+      <div className="mx-auto max-w-sm">
+        <div className="text-center">
+          <p className="eyebrow">Restricted area</p>
+          <h1 className="mt-2 text-[26px] font-semibold leading-tight text-ink">Admin access</h1>
+          <p className="mt-2 text-sm leading-6 text-muted">
+            Sign in to run lead, payment and webhook simulations against the live database.
+          </p>
+        </div>
+
+        <form onSubmit={login} className="card mt-6 p-6">
           <div>
-            <h1 className="text-xl font-bold text-slate-900">Test Tools — Admin Login</h1>
-            <p className="mt-1 text-sm text-slate-600">
-              This panel is protected. Enter the admin password to simulate leads, payments and
-              webhooks.
-            </p>
-          </div>
-          <div>
-            <label htmlFor="adminPassword" className="mb-1 block text-sm font-medium text-slate-700">
+            <label htmlFor="adminPassword" className="label">
               Admin password
             </label>
             <input
@@ -257,73 +285,220 @@ export default function TestToolsPage() {
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="current-password"
               required
+              autoFocus
             />
           </div>
-          {loginError && <p className="text-sm text-red-700">{loginError}</p>}
-          <button type="submit" className="btn btn-primary w-full">
-            Log in
+
+          {loginError && (
+            <p role="alert" className="mt-3 text-sm text-[var(--danger)]">
+              {loginError}
+            </p>
+          )}
+
+          <button type="submit" className="btn btn-primary mt-4 w-full">
+            Sign in
           </button>
         </form>
+
+        <p className="mt-4 text-center text-xs text-muted">
+          The testing panel is restricted to the evaluation team. Sessions expire after 12 hours.
+        </p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Testing Panel</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="eyebrow">Quality assurance</p>
+          <h1 className="mt-2 text-[28px] font-semibold leading-tight text-ink">Testing panel</h1>
+          <p className="mt-2 text-sm leading-6 text-muted">
             Exercise every requirement without Postman. All results come from the live database.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button className="btn btn-secondary" onClick={() => void loadState()} disabled={!!busy}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => void loadState()}
+            disabled={!!busy}
+          >
             Refresh data
           </button>
-          <button className="btn btn-secondary" onClick={() => void logout()}>
+          <button type="button" className="btn btn-secondary" onClick={() => void logout()}>
             Log out
           </button>
         </div>
       </div>
 
       {stateError && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-          {stateError}
+        <div className="notice notice-danger mb-5">
+          <p className="text-sm font-medium text-ink">Could not load panel data</p>
+          <p className="mt-1 text-sm text-soft">{stateError}</p>
         </div>
       )}
 
+      <div className="grid gap-5 lg:grid-cols-2">
+        <section className="card">
+          <SectionHeader
+            index="01"
+            title="Lead generation"
+            description="Fire 1, 10 or 20 leads in parallel to exercise concurrency, duplicate handling and quotas."
+          />
+          <div className="p-5">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+              <div className="sm:w-52">
+                <label htmlFor="genService" className="label">
+                  Service
+                </label>
+                <select
+                  id="genService"
+                  className="input"
+                  value={genService}
+                  onChange={(e) => setGenService(e.target.value)}
+                >
+                  <option value="mixed">Mixed (cycles 1, 2, 3)</option>
+                  <option value="1">Service 1</option>
+                  <option value="2">Service 2</option>
+                  <option value="3">Service 3</option>
+                </select>
+              </div>
+              <label className="flex items-center gap-2 pb-2 text-[13px] text-soft">
+                <input
+                  type="checkbox"
+                  className="checkbox"
+                  checked={simulateFail}
+                  onChange={(e) => setSimulateFail(e.target.checked)}
+                />
+                Simulate email failure
+              </label>
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button className="btn btn-primary" disabled={!!busy} onClick={() => generate(1)}>
+                {busy === "Generate 1 lead" ? "Working…" : "Generate 1 lead"}
+              </button>
+              <button className="btn btn-secondary" disabled={!!busy} onClick={() => generate(10)}>
+                {busy === "Generate 10 leads simultaneously"
+                  ? "Working…"
+                  : "Generate 10 simultaneously"}
+              </button>
+              <button className="btn btn-secondary" disabled={!!busy} onClick={() => generate(20)}>
+                {busy === "Generate 20 leads simultaneously"
+                  ? "Working…"
+                  : "Generate 20 simultaneously"}
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section className="card">
+          <SectionHeader
+            index="02"
+            title="Payments & webhooks"
+            description="Create a pending payment, then call the real webhook processor with a signed or deliberately invalid payload."
+          />
+          <div className="p-5">
+            <div className="sm:w-52">
+              <label htmlFor="payProvider" className="label">
+                Provider
+              </label>
+              <select
+                id="payProvider"
+                className="input"
+                value={payProvider}
+                onChange={(e) => setPayProvider(e.target.value)}
+              >
+                {Array.from({ length: 8 }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>
+                    Provider {n}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {PAYMENT_MODES.map((m) => (
+                <button
+                  key={m.mode}
+                  className={`btn ${m.danger ? "btn-danger" : "btn-secondary"}`}
+                  disabled={!!busy}
+                  onClick={() => simulatePayment(m.mode, m.label)}
+                >
+                  {busy === m.label ? "Working…" : m.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="card lg:col-span-2">
+          <SectionHeader
+            index="03"
+            title="Recovery & retry"
+            description="Retry failed notification emails — assignments are never re-created — and re-attempt pending allocations once providers become eligible."
+          />
+          <div className="flex flex-wrap gap-2 p-5">
+            <button
+              className="btn btn-secondary"
+              disabled={!!busy}
+              onClick={() => retry("notifications", "Retry failed notifications")}
+            >
+              Retry failed notifications
+            </button>
+            <button
+              className="btn btn-secondary"
+              disabled={!!busy}
+              onClick={() => retry("allocations", "Retry pending allocations")}
+            >
+              Retry pending allocations
+            </button>
+            <button
+              className="btn btn-secondary"
+              disabled={!!busy}
+              onClick={() => retry("all", "Retry notifications & allocations")}
+            >
+              Retry all
+            </button>
+          </div>
+        </section>
+      </div>
+
       {result && (
         <div
+          id="op-result"
           role="status"
-          className={`rounded-xl border p-4 ${
-            result.ok
-              ? "border-emerald-200 bg-emerald-50"
-              : "border-red-200 bg-red-50"
-          }`}
+          aria-live="polite"
+          className={`notice mt-5 ${result.ok ? "notice-success" : "notice-danger"}`}
         >
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-sm font-bold text-slate-900">
-                {result.ok ? "✓" : "✗"} {result.title}
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <p className="flex items-center gap-2 text-sm font-semibold text-ink">
+                <span
+                  className={`dot ${result.ok ? "text-[var(--success)]" : "text-[var(--danger)]"}`}
+                />
+                {result.title}
               </p>
-              <pre className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-800">
+              <pre className="mt-2 whitespace-pre-wrap break-words font-sans text-[13px] leading-6 text-soft">
                 {result.message}
               </pre>
             </div>
             <button
-              className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+              type="button"
+              className="shrink-0 text-xs text-muted hover:text-[var(--ink)]"
               onClick={() => setResult(null)}
             >
               Dismiss
             </button>
           </div>
+
           {result.details !== undefined && (
-            <details className="mt-3">
-              <summary className="cursor-pointer text-xs font-semibold text-slate-600">
-                View detailed results
+            <details className="mt-3 border-t border-line pt-3">
+              <summary className="cursor-pointer text-xs font-medium text-soft">
+                Detailed response
               </summary>
-              <pre className="mt-2 max-h-96 overflow-auto rounded-lg bg-white/80 p-3 text-xs text-slate-700 ring-1 ring-slate-200">
+              <pre className="mono mt-2 max-h-96 overflow-auto rounded-[5px] border border-line bg-[var(--surface-muted)] p-3 leading-5 text-soft">
                 {JSON.stringify(result.details, null, 2)}
               </pre>
             </details>
@@ -331,172 +506,80 @@ export default function TestToolsPage() {
         </div>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <section className="card p-5">
-          <h2 className="font-bold text-slate-900">1. Generate test leads</h2>
-          <p className="mt-1 text-xs text-slate-500">
-            10 / 20 leads are fired as parallel HTTP requests to test concurrency, duplicates,
-            quotas and allocation rules.
-          </p>
-          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-            <div className="sm:w-48">
-              <label htmlFor="genService" className="mb-1 block text-xs font-semibold text-slate-600">
-                Service
-              </label>
-              <select
-                id="genService"
-                className="input"
-                value={genService}
-                onChange={(e) => setGenService(e.target.value)}
-              >
-                <option value="mixed">Mixed (cycles 1, 2, 3)</option>
-                <option value="1">Service 1</option>
-                <option value="2">Service 2</option>
-                <option value="3">Service 3</option>
-              </select>
-            </div>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                checked={simulateFail}
-                onChange={(e) => setSimulateFail(e.target.checked)}
-              />
-              Simulate email failure
-            </label>
-          </div>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button className="btn btn-primary" disabled={!!busy} onClick={() => generate(1)}>
-              {busy === "Generate 1 lead" ? "Working…" : "Generate 1 lead"}
-            </button>
-            <button
-              className="btn btn-primary"
-              disabled={!!busy}
-              onClick={() => generate(10)}
-            >
-              {busy === "Generate 10 leads simultaneously" ? "Working…" : "Generate 10 leads simultaneously"}
-            </button>
-            <button
-              className="btn btn-primary"
-              disabled={!!busy}
-              onClick={() => generate(20)}
-            >
-              {busy === "Generate 20 leads simultaneously" ? "Working…" : "Generate 20 leads simultaneously"}
-            </button>
-          </div>
-        </section>
-
-        <section className="card p-5">
-          <h2 className="font-bold text-slate-900">2. Payment &amp; webhook simulation</h2>
-          <p className="mt-1 text-xs text-slate-500">
-            Creates a pending payment for the provider, then calls the real webhook processor with
-            a signed (or deliberately invalid) payload.
-          </p>
-          <div className="mt-4 sm:w-48">
-            <label htmlFor="payProvider" className="mb-1 block text-xs font-semibold text-slate-600">
-              Provider
-            </label>
-            <select
-              id="payProvider"
-              className="input"
-              value={payProvider}
-              onChange={(e) => setPayProvider(e.target.value)}
-            >
-              {Array.from({ length: 8 }, (_, i) => i + 1).map((n) => (
-                <option key={n} value={n}>
-                  Provider {n}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="mt-4 flex flex-wrap gap-2">
-            {PAYMENT_MODES.map((m) => (
-              <button
-                key={m.mode}
-                className={`btn ${m.danger ? "btn-danger" : "btn-secondary"}`}
-                disabled={!!busy}
-                onClick={() => simulatePayment(m.mode, m.label)}
-              >
-                {busy === m.label ? "Working…" : m.label}
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <section className="card p-5 lg:col-span-2">
-          <h2 className="font-bold text-slate-900">3. Recovery &amp; retry</h2>
-          <p className="mt-1 text-xs text-slate-500">
-            Retries failed notification emails (assignments are never re-created) and re-attempts
-            pending allocations after providers become eligible again.
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button className="btn btn-secondary" disabled={!!busy} onClick={() => retry("notifications", "Retry failed notifications")}>
-              Retry failed notifications
-            </button>
-            <button className="btn btn-secondary" disabled={!!busy} onClick={() => retry("allocations", "Retry pending allocations")}>
-              Retry pending allocations
-            </button>
-            <button className="btn btn-secondary" disabled={!!busy} onClick={() => retry("all", "Retry notifications & allocations")}>
-              Retry all
-            </button>
-          </div>
-        </section>
-      </div>
+      {!state && !stateError && (
+        <div className="card mt-5 p-6 text-center text-sm text-muted">Loading live data…</div>
+      )}
 
       {state && (
-        <>
+        <div className="mt-5 space-y-5">
           <section className="card overflow-hidden">
-            <div className="border-b border-slate-200 px-5 py-4">
-              <h2 className="font-bold text-slate-900">Provider quotas</h2>
-              <p className="text-xs text-slate-500">Fetched {new Date(state.fetchedAt).toLocaleTimeString()}</p>
+            <div className="flex flex-wrap items-end justify-between gap-2 border-b border-line px-5 py-4">
+              <div>
+                <h2 className="text-sm font-semibold text-ink">Provider quotas</h2>
+                <p className="mt-0.5 text-xs text-muted">
+                  Current usage and remaining capacity for the month.
+                </p>
+              </div>
+              <p className="text-xs text-muted tabular-nums">
+                Fetched {formatTime(state.fetchedAt)}
+              </p>
             </div>
+
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+              <table className="table">
+                <thead>
                   <tr>
-                    <th className="px-4 py-2.5">Provider</th>
-                    <th className="px-4 py-2.5">Status</th>
-                    <th className="px-4 py-2.5">Subscription</th>
-                    <th className="px-4 py-2.5">Used / Quota</th>
-                    <th className="px-4 py-2.5">Remaining</th>
-                    <th className="px-4 py-2.5">Quota reset at</th>
-                    <th className="px-4 py-2.5">Notifications (failed)</th>
+                    <th>Provider</th>
+                    <th>Status</th>
+                    <th>Subscription</th>
+                    <th>Used / quota</th>
+                    <th>Remaining</th>
+                    <th>Resets</th>
+                    <th>Notifications</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody>
                   {state.quotas.map((q) => (
                     <tr key={q.id}>
-                      <td className="px-4 py-2.5 font-semibold text-slate-800">{q.name}</td>
-                      <td className="px-4 py-2.5">
-                        <span className={q.active ? "text-emerald-700" : "text-slate-400"}>
+                      <td className="font-medium text-[var(--ink)]">{q.name}</td>
+                      <td>
+                        <span className={q.active ? "badge badge-success" : "badge badge-neutral"}>
                           {q.active ? "Active" : "Inactive"}
                         </span>
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td>
                         <span
-                          className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                          className={
                             q.subscriptionStatus === "ACTIVE"
-                              ? "bg-violet-50 text-violet-700"
-                              : "bg-slate-100 text-slate-500"
-                          }`}
+                              ? "badge badge-accent"
+                              : "badge badge-neutral"
+                          }
                         >
-                          {q.subscriptionStatus}
+                          {q.subscriptionStatus === "ACTIVE" ? "Subscribed" : "Inactive"}
                         </span>
                       </td>
-                      <td className="px-4 py-2.5 font-mono text-xs">
+                      <td className="tabular-nums">
                         {q.used} / {q.monthlyQuota}
                       </td>
                       <td
-                        className={`px-4 py-2.5 font-bold ${
-                          q.remaining === 0 ? "text-red-600" : "text-slate-800"
+                        className={`font-semibold tabular-nums ${
+                          q.remaining === 0 ? "text-[var(--danger)]" : "text-[var(--ink)]"
                         }`}
                       >
                         {q.remaining}
                       </td>
-                      <td className="px-4 py-2.5 text-xs text-slate-500">
-                        {new Date(q.quotaResetAt).toLocaleString()}
+                      <td className="whitespace-nowrap text-xs text-muted">
+                        {formatDateTime(q.quotaResetAt)}
                       </td>
-                      <td className="px-4 py-2.5 text-xs text-slate-600">
-                        {q.failedNotifications} failed / {q.pendingNotifications} pending
+                      <td className="whitespace-nowrap text-xs">
+                        <span
+                          className={
+                            q.failedNotifications > 0 ? "text-[var(--danger)]" : "text-muted"
+                          }
+                        >
+                          {q.failedNotifications} failed
+                        </span>
+                        <span className="text-muted"> · {q.pendingNotifications} pending</span>
                       </td>
                     </tr>
                   ))}
@@ -506,134 +589,210 @@ export default function TestToolsPage() {
           </section>
 
           <div className="grid gap-5 lg:grid-cols-2">
-            <section className="card p-5">
-              <h2 className="font-bold text-slate-900">
-                Pending lead allocations{" "}
-                <span className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+            <section className="card">
+              <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+                <div>
+                  <h2 className="text-sm font-semibold text-ink">Pending allocations</h2>
+                  <p className="mt-0.5 text-xs text-muted">
+                    Leads held because a required provider was ineligible.
+                  </p>
+                </div>
+                <span
+                  className={
+                    state.pendingAllocations.length > 0 ? "badge badge-warning" : "badge badge-neutral"
+                  }
+                >
                   {state.pendingAllocations.length}
                 </span>
-              </h2>
-              {state.pendingAllocations.length === 0 ? (
-                <p className="mt-3 text-sm text-slate-500">No pending allocations.</p>
-              ) : (
-                <ul className="mt-3 max-h-80 space-y-2 overflow-auto">
-                  {state.pendingAllocations.map((e) => (
-                    <li key={e.id} className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-sm">
-                      <p className="font-semibold text-slate-800">
-                        #{e.id} {e.customerName} · {e.mobile} · {e.serviceName}
-                      </p>
-                      <p className="mt-1 text-xs text-amber-900">{e.pendingReason}</p>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              </div>
+
+              <div className="p-5">
+                {state.pendingAllocations.length === 0 ? (
+                  <p className="text-[13px] text-muted">No pending allocations.</p>
+                ) : (
+                  <ul className="max-h-80 divide-line overflow-auto">
+                    {state.pendingAllocations.map((e) => (
+                      <li key={e.id} className="py-3 first:pt-0 last:pb-0">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-[13px] font-medium text-ink">
+                            #{e.id} {e.customerName}
+                            <span className="font-normal text-muted"> · {e.mobile}</span>
+                          </p>
+                          <span className="badge badge-neutral">{e.serviceName}</span>
+                        </div>
+                        <p className="mt-1 text-xs leading-5 text-[var(--warning)]">
+                          {e.pendingReason}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </section>
 
-            <section className="card p-5">
-              <h2 className="font-bold text-slate-900">
-                Failed notifications{" "}
-                <span className="ml-1 rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">
+            <section className="card">
+              <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+                <div>
+                  <h2 className="text-sm font-semibold text-ink">Failed notifications</h2>
+                  <p className="mt-0.5 text-xs text-muted">
+                    Leads remain assigned. Retry only re-sends the email.
+                  </p>
+                </div>
+                <span
+                  className={
+                    state.failedNotifications.length > 0 ? "badge badge-danger" : "badge badge-neutral"
+                  }
+                >
                   {state.failedNotifications.length}
                 </span>
-              </h2>
-              {state.failedNotifications.length === 0 ? (
-                <p className="mt-3 text-sm text-slate-500">No failed notifications.</p>
-              ) : (
-                <ul className="mt-3 max-h-80 space-y-2 overflow-auto">
-                  {state.failedNotifications.map((n) => (
-                    <li key={n.id} className="rounded-lg border border-red-200 bg-red-50/60 p-3 text-sm">
-                      <p className="font-semibold text-slate-800">
-                        #{n.id} → {n.providerName} ({n.providerEmail}) · lead for {n.customerName}
-                      </p>
-                      <p className="mt-1 text-xs text-red-800">
-                        Attempts: {n.attempts} · Error: {n.lastError}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              </div>
+
+              <div className="p-5">
+                {state.failedNotifications.length === 0 ? (
+                  <p className="text-[13px] text-muted">No failed notifications.</p>
+                ) : (
+                  <ul className="max-h-80 divide-line overflow-auto">
+                    {state.failedNotifications.map((n) => (
+                      <li key={n.id} className="py-3 first:pt-0 last:pb-0">
+                        <p className="text-[13px] font-medium text-ink">
+                          {n.providerName}
+                          <span className="font-normal text-muted"> · {n.providerEmail}</span>
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted">
+                          Lead for {n.customerName} · Attempts: {n.attempts}
+                        </p>
+                        <p className="mt-1 break-words text-xs leading-5 text-[var(--danger)]">
+                          {n.lastError}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </section>
           </div>
 
           <div className="grid gap-5 lg:grid-cols-2">
             <section className="card overflow-hidden">
-              <div className="border-b border-slate-200 px-5 py-3">
-                <h2 className="font-bold text-slate-900">Payment records</h2>
+              <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+                <h2 className="text-sm font-semibold text-ink">Payment records</h2>
+                <span className="badge badge-neutral">{state.payments.length}</span>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 uppercase tracking-wide text-slate-500">
+                <table className="table">
+                  <thead>
                     <tr>
-                      <th className="px-4 py-2">Event ID</th>
-                      <th className="px-4 py-2">Provider</th>
-                      <th className="px-4 py-2">Amount</th>
-                      <th className="px-4 py-2">Status</th>
+                      <th>Event</th>
+                      <th>Provider</th>
+                      <th>Amount</th>
+                      <th>Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {state.payments.map((p) => (
-                      <tr key={p.id}>
-                        <td className="px-4 py-2 font-mono">{p.eventId}</td>
-                        <td className="px-4 py-2">{p.providerName}</td>
-                        <td className="px-4 py-2">
-                          {p.currency} {p.amount}
-                        </td>
-                        <td className="px-4 py-2">
-                          <span
-                            className={`rounded-full px-2 py-0.5 font-semibold ${
-                              p.status === "SUCCESS"
-                                ? "bg-emerald-50 text-emerald-700"
-                                : p.status === "FAILED"
-                                  ? "bg-red-50 text-red-700"
-                                  : "bg-slate-100 text-slate-600"
-                            }`}
-                          >
-                            {p.status}
-                          </span>
+                  <tbody>
+                    {state.payments.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="text-center text-xs text-[var(--muted)]">
+                          No payments recorded.
                         </td>
                       </tr>
-                    ))}
+                    ) : (
+                      state.payments.map((p) => (
+                        <tr key={p.id}>
+                          <td className="mono">{p.eventId}</td>
+                          <td>{p.providerName}</td>
+                          <td className="whitespace-nowrap tabular-nums">
+                            {p.currency} {p.amount}
+                          </td>
+                          <td>
+                            <PaymentBadge status={p.status} />
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>
             </section>
 
             <section className="card overflow-hidden">
-              <div className="border-b border-slate-200 px-5 py-3">
-                <h2 className="font-bold text-slate-900">Webhook event history</h2>
+              <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+                <h2 className="text-sm font-semibold text-ink">Webhook event history</h2>
+                <span className="badge badge-neutral">{state.recentEvents.length}</span>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 uppercase tracking-wide text-slate-500">
+                <table className="table">
+                  <thead>
                     <tr>
-                      <th className="px-4 py-2">Event ID</th>
-                      <th className="px-4 py-2">Signature</th>
-                      <th className="px-4 py-2">Outcome</th>
-                      <th className="px-4 py-2">Received</th>
+                      <th>Event</th>
+                      <th>Signature</th>
+                      <th>Outcome</th>
+                      <th>Received</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {state.recentEvents.map((ev) => (
-                      <tr key={ev.id}>
-                        <td className="px-4 py-2 font-mono">{ev.eventId}</td>
-                        <td className="px-4 py-2">
-                          <span className={ev.signatureValid ? "text-emerald-700" : "text-red-700"}>
-                            {ev.signatureValid ? "valid" : "invalid"}
-                          </span>
-                        </td>
-                        <td className="px-4 py-2 font-mono">{ev.outcome}</td>
-                        <td className="px-4 py-2 text-slate-500">
-                          {new Date(ev.receivedAt).toLocaleTimeString()}
+                  <tbody>
+                    {state.recentEvents.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="text-center text-xs text-[var(--muted)]">
+                          No webhook deliveries recorded.
                         </td>
                       </tr>
-                    ))}
+                    ) : (
+                      state.recentEvents.map((ev) => (
+                        <tr key={ev.id}>
+                          <td className="mono">{ev.eventId}</td>
+                          <td>
+                            <span
+                              className={
+                                ev.signatureValid ? "badge badge-success" : "badge badge-danger"
+                              }
+                            >
+                              {ev.signatureValid ? "Valid" : "Invalid"}
+                            </span>
+                          </td>
+                          <td className="mono">{ev.outcome}</td>
+                          <td className="whitespace-nowrap text-xs text-muted">
+                            {formatTime(ev.receivedAt)}
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>
             </section>
           </div>
-        </>
+        </div>
       )}
     </div>
   );
+}
+
+function SectionHeader({
+  index,
+  title,
+  description,
+}: {
+  index: string;
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="flex items-start gap-3 border-b border-line px-5 py-4">
+      <span className="mono mt-0.5 font-semibold text-[var(--muted-light)]">{index}</span>
+      <div>
+        <h2 className="text-sm font-semibold text-ink">{title}</h2>
+        <p className="mt-0.5 text-xs leading-5 text-muted">{description}</p>
+      </div>
+    </div>
+  );
+}
+
+function PaymentBadge({ status }: { status: string }) {
+  const tone =
+    status === "SUCCESS"
+      ? "badge badge-success"
+      : status === "FAILED"
+        ? "badge badge-danger"
+        : "badge badge-neutral";
+  return <span className={tone}>{status}</span>;
 }
