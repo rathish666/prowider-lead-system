@@ -8,10 +8,11 @@ Providers appear on a shared, real-time dashboard. A simulated payment gateway a
 subscriptions through signed, idempotent webhooks. A protected testing panel exercises every
 requirement without Postman.
 
-- **Live demo:** _add your Vercel URL here after deployment_ (e.g. `https://prowider-lead-system.vercel.app`)
-- **Customer form:** `/request-service`
-- **Provider dashboard:** `/dashboard`
-- **Testing panel:** `/test-tools` (protected with `ADMIN_PASSWORD`)
+- **Live demo:** https://prowider-lead-system-five.vercel.app
+- **Customer form:** https://prowider-lead-system-five.vercel.app/request-service
+- **Provider dashboard:** https://prowider-lead-system-five.vercel.app/dashboard
+- **Testing panel:** https://prowider-lead-system-five.vercel.app/test-tools
+  (protected — admin password: `prw_-eg7vZcO_r3E`; change via `ADMIN_PASSWORD` env var)
 
 ---
 
