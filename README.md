@@ -12,7 +12,7 @@ requirement without Postman.
 - **Customer form:** https://prowider-lead-system-five.vercel.app/request-service
 - **Provider dashboard:** https://prowider-lead-system-five.vercel.app/dashboard
 - **Testing panel:** https://prowider-lead-system-five.vercel.app/test-tools
-  (protected — admin password: `prw_-eg7vZcO_r3E`; change via `ADMIN_PASSWORD` env var)
+  (protected with `ADMIN_PASSWORD` — the admin password is shared with the evaluation team separately)
 
 ---
 
