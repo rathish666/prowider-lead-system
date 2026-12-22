@@ -22,7 +22,7 @@ requirement without Postman.
 | Frontend + Backend | Next.js 15 (App Router), React 19, TypeScript |
 | Styling | Tailwind CSS v4 |
 | Database | PostgreSQL (Neon / Supabase / any Postgres) |
-| ORM | Prisma 6 (`prisma migrate deploy` schema migrations) |
+| ORM | Prisma 6 + `@prisma/adapter-neon` (Neon serverless driver over WebSocket/HTTPS) |
 | Validation | Zod |
 | Real-time | 2-second polling of `/api/dashboard/snapshot` (reliable on serverless/Vercel) |
 | Payments | Simulated gateway: HMAC-SHA256 signatures with Node `crypto` |
@@ -35,26 +35,34 @@ No in-memory storage, JSON files or SQLite are used. Every piece of state lives 
 
 ## Local setup
 
-Requirements: Node.js 20+, a PostgreSQL database (e.g. free Neon project).
+Requirements: Node.js 22+ (the Neon driver adapter uses the built-in global `WebSocket`) and a
+PostgreSQL database (e.g. free Neon project).
 
 ```bash
 git clone https://github.com/rathish666/prowider-lead-system.git
 cd prowider-lead-system
 npm install
 cp .env.example .env      # then fill in DATABASE_URL, WEBHOOK_SECRET, ADMIN_PASSWORD, ADMIN_SESSION_SECRET
-npx prisma migrate deploy # creates all tables
+npx prisma migrate deploy # creates all tables (uses TCP 5432)
 npm run dev               # http://localhost:3000
 ```
+
+If outbound port 5432 is blocked on your network (some ISPs/firewalls), use
+`npm run db:migrate-neon` instead — it applies the same `prisma/migrations` SQL over Neon's
+WebSocket driver (port 443) and records it in `_prisma_migrations`, so the two commands are
+interchangeable. The app runtime always talks to Neon through the WebSocket adapter, so it works
+even when 5432 is blocked.
 
 The database is seeded automatically and idempotently on the first request (3 services, 8
 providers, provider–service mappings, allocation rules, subscriptions). You can also run
 `npm run db:seed` manually. Seeding never overwrites existing rows, so data survives restarts.
+To clear test data and start from a clean seeded state: `npm run db:reset-data`.
 
 ### Environment variables
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `DATABASE_URL` | Yes | PostgreSQL connection string. For Prisma migrations use the **direct (unpooled)** Neon URL. |
+| `DATABASE_URL` | Yes | PostgreSQL connection string. For Neon use the **pooled** connection string (host contains `-pooler`), e.g. `postgresql://user:pass@ep-xxx-pooler.region.aws.neon.tech/neondb?sslmode=require`. The `channel_binding` query parameter is optional and removed automatically by the app's migration/reset scripts. |
 | `WEBHOOK_SECRET` | Yes | Shared secret for HMAC-SHA256 webhook signatures and admin session signing fallback. |
 | `ADMIN_PASSWORD` | Yes | Password for `/test-tools`. |
 | `ADMIN_SESSION_SECRET` | Recommended | Secret for signing the admin session cookie. |
@@ -66,16 +74,28 @@ providers, provider–service mappings, allocation rules, subscriptions). You ca
 
 ## Deployment details (Vercel + Neon)
 
-1. Create a Neon project → copy the **direct** PostgreSQL connection string.
+1. Create a Neon project → copy the **pooled** PostgreSQL connection string
+   (e.g. `postgresql://...@ep-xxxx-pooler.<region>.aws.neon.tech/neondb?sslmode=require`).
 2. Import `rathish666/prowider-lead-system` in Vercel (Framework preset: Next.js).
+   Pick the region closest to your Neon region (e.g. `Singapore (sin1)` for
+   `ap-southeast-1`) so each database round-trip is ~1–3 ms instead of ~50–200 ms.
 3. Add the environment variables above (Production + Preview).
 4. Deploy. The build command is `npm run build`, which runs:
    `prisma generate && prisma migrate deploy && next build`.
-   Migrations are applied automatically on every deploy.
+   Migrations are applied automatically on every deploy. Node.js 22+ is selected automatically
+   via `"engines": { "node": ">=22" }`.
 5. Open `/request-service` — the first request seeds the database.
 
 > Note: `prisma migrate deploy` requires a reachable database at build time, so `DATABASE_URL`
 > must be configured in Vercel before the first build.
+
+### How the app talks to Neon
+
+`src/lib/prisma.ts` uses Prisma's Neon driver adapter (`@prisma/adapter-neon` +
+`@neondatabase/serverless`). Queries and interactive transactions travel over WebSocket
+(port 443) instead of PostgreSQL's TCP port 5432, which is what makes local development work on
+networks that block 5432 and matches Neon's serverless architecture. No code change is needed
+for Vercel.
 
 ---
 
@@ -332,6 +352,9 @@ the session cookie — hiding the page is not the security boundary). Features:
 ## Project structure
 
 ```
+scripts/
+  migrate-neon.mjs               apply migrations over Neon WebSocket (port 443)
+  reset-data.mjs                 clear test data / restore clean seeded state
 prisma/
   schema.prisma                  database schema
   migrations/                    SQL migration applied via prisma migrate deploy

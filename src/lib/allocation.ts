@@ -48,34 +48,75 @@ function isUniqueViolation(e: unknown): boolean {
   );
 }
 
+type RuleRow = {
+  id: number;
+  serviceId: number;
+  mandatoryProviderIds: number[];
+  poolProviderIds: number[];
+  slotsFromPool: number;
+  cursor: number;
+  description: string;
+};
+
+type LockedProviderRow = {
+  id: number;
+  name: string;
+  active: boolean;
+  monthlyQuota: number;
+  quotaResetAt: string | Date;
+  used: number;
+  rule: RuleRow | null;
+};
+
+const TX_OPTIONS = { maxWait: 50000, timeout: 50000 };
+
 /**
- * Locks every provider row (fixed order => no deadlocks) and loads each
- * provider's lead usage within its current quota period.
+ * Serializes allocation and loads fresh state.
  *
- * Usage counts assignments since max(quotaResetAt, start of current UTC month):
- *  - quota resets automatically at the start of each calendar month
- *  - a successful subscription payment sets quotaResetAt = now, resetting usage to 0
+ * IMPORTANT: the lock and the reads are two separate statements on purpose.
+ * `SELECT ... FOR UPDATE` blocks until every concurrent allocator has committed.
+ * A second statement (new READ COMMITTED snapshot) then sees all of those
+ * committed assignments / quota resets. Combining the lock and a COUNT
+ * subquery in one statement would evaluate the count against the pre-lock
+ * snapshot and could overrun quotas under concurrency.
+ *
+ * Step 1 — lock every provider row in fixed order (no deadlocks; all services
+ *          and the payment webhook use the same provider-row lock).
+ * Step 2 — compute each provider's usage inside its quota period and read the
+ *          persisted allocation rule (mandatory providers, pool, cursor):
+ *          usage = assignments since max(quotaResetAt, start of current UTC month).
+ *          - quota rolls over automatically each calendar month
+ *          - a successful subscription payment sets quotaResetAt = now => usage 0 => quota 10
  */
-async function lockAndLoadProviders(tx: Prisma.TransactionClient): Promise<LockedProvider[]> {
+async function lockProvidersAndRule(
+  tx: Prisma.TransactionClient,
+  serviceId: number
+): Promise<{ providers: LockedProvider[]; rule: RuleRow | null }> {
   await tx.$queryRaw`SELECT id FROM "Provider" ORDER BY id FOR UPDATE`;
 
-  const providers = await tx.provider.findMany({ orderBy: { id: "asc" } });
-  const usage = await tx.$queryRaw<{ id: number; used: number }[]>`
-    SELECT p.id, COALESCE(c.used, 0)::int AS used
+  const rows = await tx.$queryRaw<LockedProviderRow[]>`
+    SELECT p.id, p.name, p.active, p."monthlyQuota", p."quotaResetAt",
+      (SELECT COUNT(*)::int FROM "LeadAssignment" la
+        WHERE la."providerId" = p.id
+          AND la."assignedAt" >= GREATEST(
+            p."quotaResetAt",
+            date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
+          )
+      ) AS used,
+      (SELECT row_to_json(r) FROM "AllocationRule" r WHERE r."serviceId" = ${serviceId}) AS rule
     FROM "Provider" p
-    LEFT JOIN (
-      SELECT la."providerId" AS id, COUNT(*)::int AS used
-      FROM "LeadAssignment" la
-      JOIN "Provider" pp ON pp.id = la."providerId"
-      WHERE la."assignedAt" >= GREATEST(
-        pp."quotaResetAt",
-        date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
-      )
-      GROUP BY la."providerId"
-    ) c ON c.id = p.id
+    ORDER BY p.id
   `;
-  const usedById = new Map(usage.map((u) => [u.id, Number(u.used)]));
-  return providers.map((p) => ({ ...p, used: usedById.get(p.id) ?? 0 }));
+  const providers: LockedProvider[] = rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    active: r.active,
+    monthlyQuota: r.monthlyQuota,
+    quotaResetAt: new Date(r.quotaResetAt),
+    used: Number(r.used),
+  }));
+  const rule = rows.find((r) => r.rule)?.rule ?? null;
+  return { providers, rule };
 }
 
 export type AllocationPlan = {
@@ -159,9 +200,7 @@ async function allocateWithinTx(
   enquiryId: number,
   serviceId: number
 ): Promise<AssignmentResult> {
-  const providers = await lockAndLoadProviders(tx);
-
-  const rule = await tx.allocationRule.findUnique({ where: { serviceId } });
+  const { providers, rule } = await lockProvidersAndRule(tx, serviceId);
   if (!rule) {
     const reason = `No allocation rule configured for service ${serviceId}`;
     await tx.enquiry.update({
@@ -239,7 +278,7 @@ export async function submitEnquiry(
         });
         return allocateWithinTx(tx, enquiry.id, input.serviceId);
       },
-      { maxWait: 30000, timeout: 30000 }
+      TX_OPTIONS
     );
   } catch (e) {
     if (isUniqueViolation(e)) throw new DuplicateEnquiryError();
@@ -281,7 +320,7 @@ export async function retryPendingAllocations() {
         }
         return allocateWithinTx(tx, e.id, e.serviceId);
       },
-      { maxWait: 30000, timeout: 30000 }
+      TX_OPTIONS
     );
     results.push(r);
     if (r.status === "ASSIGNED") assignedIds.push(e.id);
