@@ -81,26 +81,40 @@ export default function RequestServicePage() {
 
   return (
     <div>
-      <header className="mb-8 max-w-2xl">
-        <p className="eyebrow">Customer enquiry</p>
-        <h1 className="mt-2 text-[28px] font-semibold leading-tight text-ink">
-          Request a service
-        </h1>
-        <p className="mt-2 text-sm leading-6 text-muted">
-          Tell us what you need. Your enquiry is validated, saved and distributed to three matching
-          providers in one step.
-        </p>
-      </header>
+      <section className="hero animate-rise">
+        <div className="relative z-10 px-7 pb-28 pt-10 sm:px-12 sm:pb-32 sm:pt-14">
+          <p className="eyebrow eyebrow-light">Customer enquiry</p>
+          <h1 className="font-display mt-4 max-w-[14ch] text-[42px] leading-[1.02] text-[#f8f4ec] sm:text-[58px]">
+            Find the right provider for the job.
+          </h1>
+          <p className="mt-5 max-w-xl text-[15px] leading-7 text-[#c5d3d6]">
+            Tell us what you need. Your enquiry is validated, saved, and matched with three
+            suitable providers in one step.
+          </p>
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="mt-9 grid max-w-lg grid-cols-3 gap-5 border-t border-white/15 pt-5">
+            <HeroFact value="8" label="Service providers" />
+            <HeroFact value="3" label="Service types" />
+            <HeroFact value="3" label="Matches per enquiry" />
+          </div>
+        </div>
+      </section>
+
+      <div className="relative z-10 -mt-16 grid gap-6 sm:-mt-20 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div>
-          <form onSubmit={onSubmit} className="card">
-            <div className="border-b border-line px-6 py-4">
-              <h2 className="text-sm font-semibold text-ink">Enquiry details</h2>
-              <p className="mt-0.5 text-xs text-muted">All fields are required.</p>
+          <form
+            onSubmit={onSubmit}
+            className="card overflow-hidden shadow-[0_34px_70px_-42px_rgba(20,26,29,0.45)]"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-line px-6 py-5 sm:px-7">
+              <div>
+                <h2 className="text-[15px] font-semibold text-ink">Enquiry details</h2>
+                <p className="mt-0.5 text-xs text-muted">All fields are required.</p>
+              </div>
+              <span className="badge badge-neutral">About a minute</span>
             </div>
 
-            <div className="space-y-5 p-6">
+            <div className="space-y-5 p-6 sm:p-7">
               <div className="grid gap-5 sm:grid-cols-2">
                 <div>
                   <label htmlFor="customerName" className="label">
@@ -125,7 +139,7 @@ export default function RequestServicePage() {
                   </label>
                   <input
                     id="mobile"
-                    className="input"
+                    className="input tabular-nums"
                     value={form.mobile}
                     onChange={(e) => update("mobile", e.target.value.replace(/\D/g, "").slice(0, 10))}
                     placeholder="10-digit mobile number"
@@ -186,37 +200,44 @@ export default function RequestServicePage() {
                   minLength={5}
                   maxLength={2000}
                 />
-                <div className="mt-1 flex items-center justify-between text-xs text-muted">
+                <div className="mt-1.5 flex items-center justify-between text-xs text-muted">
                   <span>At least 5 characters.</span>
                   <span className="tabular-nums">{form.description.length} / 2000</span>
                 </div>
               </div>
 
               <div className="flex flex-col gap-3 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-xs text-muted">
+                <p className="max-w-xs text-xs leading-5 text-muted">
                   The same mobile number can enquire once per service type.
                 </p>
                 <button
                   type="submit"
-                  className="btn btn-primary w-full sm:w-auto"
+                  className="btn btn-primary min-w-[152px]"
                   disabled={submitting}
                 >
-                  {submitting ? "Submitting…" : "Submit enquiry"}
+                  {submitting ? (
+                    <>
+                      <span className="spinner" aria-hidden="true" />
+                      Submitting…
+                    </>
+                  ) : (
+                    "Submit enquiry"
+                  )}
                 </button>
               </div>
             </div>
           </form>
 
           {result && (
-            <div role="status" aria-live="polite" className={`notice mt-6 ${noticeTone}`}>
+            <div role="status" aria-live="polite" className={`notice mt-5 ${noticeTone}`}>
               <div className="flex items-start gap-3">
                 <span
-                  className={`dot mt-1.5 ${
+                  className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
                     !result.ok
-                      ? "text-[var(--danger)]"
+                      ? "bg-[var(--danger)]"
                       : result.status === "ASSIGNED"
-                        ? "text-[var(--success)]"
-                        : "text-[var(--warning)]"
+                        ? "bg-[var(--success)]"
+                        : "bg-[var(--warning)]"
                   }`}
                 />
                 <div className="min-w-0 flex-1">
@@ -233,7 +254,7 @@ export default function RequestServicePage() {
                       <p className="mt-1 text-sm leading-6 text-soft">
                         Distributed to three providers:
                       </p>
-                      <ul className="mt-2 flex flex-wrap gap-1.5">
+                      <ul className="mt-2.5 flex flex-wrap gap-1.5">
                         {result.assignedTo?.map((a) => (
                           <li key={a.providerId} className="badge badge-neutral">
                             {a.providerName}
@@ -253,7 +274,7 @@ export default function RequestServicePage() {
                         Enquiry #{result.enquiryId} saved — pending allocation
                       </p>
                       <p className="mt-1 text-sm leading-6 text-soft">{result.pendingReason}</p>
-                      <p className="mt-2 rounded-[5px] border border-line bg-[var(--surface-muted)] px-3 py-2 text-xs leading-5 text-muted">
+                      <p className="mt-2.5 rounded-[8px] border border-line bg-[var(--surface-muted)] px-3 py-2 text-xs leading-5 text-muted">
                         No allocation rule was broken. The lead will be distributed automatically
                         once the required providers become eligible again.
                       </p>
@@ -266,30 +287,30 @@ export default function RequestServicePage() {
         </div>
 
         <aside className="space-y-5">
-          <section className="card p-5">
-            <h2 className="text-sm font-semibold text-ink">How distribution works</h2>
-            <ol className="mt-4 space-y-4">
+          <section className="card card-hover p-5 sm:p-6">
+            <h2 className="text-[15px] font-semibold text-ink">How distribution works</h2>
+            <ol className="mt-5 space-y-5">
               {STEPS.map((step, index) => (
-                <li key={step.title} className="flex gap-3">
-                  <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border border-line text-[10px] font-semibold text-muted">
+                <li key={step.title} className="flex gap-4">
+                  <span className="font-display w-4 shrink-0 text-[24px] leading-none text-[var(--brass)]">
                     {index + 1}
                   </span>
                   <div>
                     <p className="text-[13px] font-medium leading-5 text-ink">{step.title}</p>
-                    <p className="mt-0.5 text-xs leading-5 text-muted">{step.body}</p>
+                    <p className="mt-1 text-xs leading-5 text-muted">{step.body}</p>
                   </div>
                 </li>
               ))}
             </ol>
           </section>
 
-          <section className="card p-5">
-            <h2 className="text-sm font-semibold text-ink">Service coverage</h2>
+          <section className="card card-hover p-5 sm:p-6">
+            <h2 className="text-[15px] font-semibold text-ink">Service coverage</h2>
             <ul className="mt-3 divide-line">
               {COVERAGE.map((item) => (
                 <li
                   key={item.service}
-                  className="flex items-center justify-between gap-3 py-2 text-[13px] first:pt-0 last:pb-0"
+                  className="flex items-center justify-between gap-3 py-2.5 text-[13px] first:pt-1 last:pb-0"
                 >
                   <span className="text-soft">{item.service}</span>
                   <span className="shrink-0 text-xs text-muted">{item.providers}</span>
@@ -303,6 +324,17 @@ export default function RequestServicePage() {
           </section>
         </aside>
       </div>
+    </div>
+  );
+}
+
+function HeroFact({ value, label }: { value: string; label: string }) {
+  return (
+    <div>
+      <p className="font-display text-[30px] leading-none text-[#f8f4ec] sm:text-[34px]">{value}</p>
+      <p className="mt-2 text-[10px] font-medium uppercase leading-4 tracking-[0.14em] text-[#9fb4b8]">
+        {label}
+      </p>
     </div>
   );
 }

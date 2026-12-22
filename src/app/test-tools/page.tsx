@@ -93,9 +93,11 @@ export default function TestToolsPage() {
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
+  const [loggingIn, setLoggingIn] = useState(false);
   const [state, setState] = useState<TestState | null>(null);
   const [stateError, setStateError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [result, setResult] = useState<OpResult | null>(null);
 
   const [genService, setGenService] = useState("mixed");
@@ -139,6 +141,7 @@ export default function TestToolsPage() {
   async function login(e: React.FormEvent) {
     e.preventDefault();
     setLoginError("");
+    setLoggingIn(true);
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
@@ -155,6 +158,17 @@ export default function TestToolsPage() {
       await loadState();
     } catch {
       setLoginError("Network error");
+    } finally {
+      setLoggingIn(false);
+    }
+  }
+
+  async function refresh() {
+    setRefreshing(true);
+    try {
+      await loadState();
+    } finally {
+      setRefreshing(false);
     }
   }
 
@@ -253,8 +267,9 @@ export default function TestToolsPage() {
   if (authed === null) {
     return (
       <div className="mx-auto max-w-sm">
-        <div className="card px-6 py-10 text-center">
-          <p className="text-sm font-medium text-ink">Checking access</p>
+        <div className="card flex flex-col items-center px-6 py-12 text-center">
+          <span className="spinner text-[var(--accent)]" aria-hidden="true" />
+          <p className="mt-4 text-sm font-medium text-ink">Checking access</p>
           <p className="mt-1 text-xs text-muted">Verifying your admin session…</p>
         </div>
       </div>
@@ -263,16 +278,16 @@ export default function TestToolsPage() {
 
   if (!authed) {
     return (
-      <div className="mx-auto max-w-sm">
+      <div className="mx-auto max-w-sm animate-rise">
         <div className="text-center">
-          <p className="eyebrow">Restricted area</p>
-          <h1 className="mt-2 text-[26px] font-semibold leading-tight text-ink">Admin access</h1>
-          <p className="mt-2 text-sm leading-6 text-muted">
+          <p className="eyebrow justify-center">Restricted area</p>
+          <h1 className="font-display mt-4 text-[38px] leading-none text-ink">Admin access</h1>
+          <p className="mt-3 text-sm leading-6 text-muted">
             Sign in to run lead, payment and webhook simulations against the live database.
           </p>
         </div>
 
-        <form onSubmit={login} className="card mt-6 p-6">
+        <form onSubmit={login} className="card mt-7 p-6 sm:p-7">
           <div>
             <label htmlFor="adminPassword" className="label">
               Admin password
@@ -295,12 +310,19 @@ export default function TestToolsPage() {
             </p>
           )}
 
-          <button type="submit" className="btn btn-primary mt-4 w-full">
-            Sign in
+          <button type="submit" className="btn btn-primary mt-5 w-full" disabled={loggingIn}>
+            {loggingIn ? (
+              <>
+                <span className="spinner" aria-hidden="true" />
+                Signing in…
+              </>
+            ) : (
+              "Sign in"
+            )}
           </button>
         </form>
 
-        <p className="mt-4 text-center text-xs text-muted">
+        <p className="mt-5 text-center text-xs leading-5 text-muted">
           The testing panel is restricted to the evaluation team. Sessions expire after 12 hours.
         </p>
       </div>
@@ -309,11 +331,13 @@ export default function TestToolsPage() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mb-7 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="eyebrow">Quality assurance</p>
-          <h1 className="mt-2 text-[28px] font-semibold leading-tight text-ink">Testing panel</h1>
-          <p className="mt-2 text-sm leading-6 text-muted">
+          <h1 className="font-display mt-3 text-[42px] leading-none text-ink sm:text-[48px]">
+            Testing panel
+          </h1>
+          <p className="mt-3 max-w-xl text-sm leading-6 text-muted">
             Exercise every requirement without Postman. All results come from the live database.
           </p>
         </div>
@@ -321,10 +345,17 @@ export default function TestToolsPage() {
           <button
             type="button"
             className="btn btn-secondary"
-            onClick={() => void loadState()}
-            disabled={!!busy}
+            onClick={() => void refresh()}
+            disabled={!!busy || refreshing}
           >
-            Refresh data
+            {refreshing ? (
+              <>
+                <span className="spinner" aria-hidden="true" />
+                Refreshing…
+              </>
+            ) : (
+              "Refresh data"
+            )}
           </button>
           <button type="button" className="btn btn-secondary" onClick={() => void logout()}>
             Log out
@@ -334,21 +365,22 @@ export default function TestToolsPage() {
 
       {stateError && (
         <div className="notice notice-danger mb-5">
-          <p className="text-sm font-medium text-ink">Could not load panel data</p>
+          <p className="text-sm font-semibold text-ink">Could not load panel data</p>
           <p className="mt-1 text-sm text-soft">{stateError}</p>
         </div>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <section className="card">
+      <div className="stagger grid gap-5 lg:grid-cols-2">
+        <section className="card card-hover">
           <SectionHeader
-            index="01"
+            index="1"
             title="Lead generation"
             description="Fire 1, 10 or 20 leads in parallel to exercise concurrency, duplicate handling and quotas."
+            icon={<UsersIcon />}
           />
-          <div className="p-5">
+          <div className="p-5 sm:p-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-              <div className="sm:w-52">
+              <div className="sm:w-56">
                 <label htmlFor="genService" className="label">
                   Service
                 </label>
@@ -364,7 +396,7 @@ export default function TestToolsPage() {
                   <option value="3">Service 3</option>
                 </select>
               </div>
-              <label className="flex items-center gap-2 pb-2 text-[13px] text-soft">
+              <label className="flex cursor-pointer items-center gap-2 pb-2.5 text-[13px] text-soft">
                 <input
                   type="checkbox"
                   className="checkbox"
@@ -375,32 +407,62 @@ export default function TestToolsPage() {
               </label>
             </div>
 
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button className="btn btn-primary" disabled={!!busy} onClick={() => generate(1)}>
-                {busy === "Generate 1 lead" ? "Working…" : "Generate 1 lead"}
+            <div className="mt-5 flex flex-wrap gap-2">
+              <button
+                className="btn btn-primary min-w-[150px]"
+                disabled={!!busy}
+                onClick={() => generate(1)}
+              >
+                {busy === "Generate 1 lead" ? (
+                  <>
+                    <span className="spinner" aria-hidden="true" />
+                    Working…
+                  </>
+                ) : (
+                  "Generate 1 lead"
+                )}
               </button>
-              <button className="btn btn-secondary" disabled={!!busy} onClick={() => generate(10)}>
-                {busy === "Generate 10 leads simultaneously"
-                  ? "Working…"
-                  : "Generate 10 simultaneously"}
+              <button
+                className="btn btn-secondary min-w-[196px]"
+                disabled={!!busy}
+                onClick={() => generate(10)}
+              >
+                {busy === "Generate 10 leads simultaneously" ? (
+                  <>
+                    <span className="spinner" aria-hidden="true" />
+                    Working…
+                  </>
+                ) : (
+                  "Generate 10 simultaneously"
+                )}
               </button>
-              <button className="btn btn-secondary" disabled={!!busy} onClick={() => generate(20)}>
-                {busy === "Generate 20 leads simultaneously"
-                  ? "Working…"
-                  : "Generate 20 simultaneously"}
+              <button
+                className="btn btn-secondary min-w-[196px]"
+                disabled={!!busy}
+                onClick={() => generate(20)}
+              >
+                {busy === "Generate 20 leads simultaneously" ? (
+                  <>
+                    <span className="spinner" aria-hidden="true" />
+                    Working…
+                  </>
+                ) : (
+                  "Generate 20 simultaneously"
+                )}
               </button>
             </div>
           </div>
         </section>
 
-        <section className="card">
+        <section className="card card-hover">
           <SectionHeader
-            index="02"
+            index="2"
             title="Payments & webhooks"
             description="Create a pending payment, then call the real webhook processor with a signed or deliberately invalid payload."
+            icon={<CardIcon />}
           />
-          <div className="p-5">
-            <div className="sm:w-52">
+          <div className="p-5 sm:p-6">
+            <div className="sm:w-56">
               <label htmlFor="payProvider" className="label">
                 Provider
               </label>
@@ -418,7 +480,7 @@ export default function TestToolsPage() {
               </select>
             </div>
 
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="mt-5 flex flex-wrap gap-2">
               {PAYMENT_MODES.map((m) => (
                 <button
                   key={m.mode}
@@ -426,40 +488,69 @@ export default function TestToolsPage() {
                   disabled={!!busy}
                   onClick={() => simulatePayment(m.mode, m.label)}
                 >
-                  {busy === m.label ? "Working…" : m.label}
+                  {busy === m.label ? (
+                    <>
+                      <span className="spinner" aria-hidden="true" />
+                      Working…
+                    </>
+                  ) : (
+                    m.label
+                  )}
                 </button>
               ))}
             </div>
           </div>
         </section>
 
-        <section className="card lg:col-span-2">
+        <section className="card card-hover lg:col-span-2">
           <SectionHeader
-            index="03"
+            index="3"
             title="Recovery & retry"
             description="Retry failed notification emails — assignments are never re-created — and re-attempt pending allocations once providers become eligible."
+            icon={<RetryIcon />}
           />
-          <div className="flex flex-wrap gap-2 p-5">
+          <div className="flex flex-wrap gap-2 p-5 sm:p-6">
             <button
               className="btn btn-secondary"
               disabled={!!busy}
               onClick={() => retry("notifications", "Retry failed notifications")}
             >
-              Retry failed notifications
+              {busy === "Retry failed notifications" ? (
+                <>
+                  <span className="spinner" aria-hidden="true" />
+                  Working…
+                </>
+              ) : (
+                "Retry failed notifications"
+              )}
             </button>
             <button
               className="btn btn-secondary"
               disabled={!!busy}
               onClick={() => retry("allocations", "Retry pending allocations")}
             >
-              Retry pending allocations
+              {busy === "Retry pending allocations" ? (
+                <>
+                  <span className="spinner" aria-hidden="true" />
+                  Working…
+                </>
+              ) : (
+                "Retry pending allocations"
+              )}
             </button>
             <button
               className="btn btn-secondary"
               disabled={!!busy}
               onClick={() => retry("all", "Retry notifications & allocations")}
             >
-              Retry all
+              {busy === "Retry notifications & allocations" ? (
+                <>
+                  <span className="spinner" aria-hidden="true" />
+                  Working…
+                </>
+              ) : (
+                "Retry all"
+              )}
             </button>
           </div>
         </section>
@@ -476,7 +567,9 @@ export default function TestToolsPage() {
             <div className="min-w-0">
               <p className="flex items-center gap-2 text-sm font-semibold text-ink">
                 <span
-                  className={`dot ${result.ok ? "text-[var(--success)]" : "text-[var(--danger)]"}`}
+                  className={`h-2 w-2 shrink-0 rounded-full ${
+                    result.ok ? "bg-[var(--success)]" : "bg-[var(--danger)]"
+                  }`}
                 />
                 {result.title}
               </p>
@@ -486,7 +579,7 @@ export default function TestToolsPage() {
             </div>
             <button
               type="button"
-              className="shrink-0 text-xs text-muted hover:text-[var(--ink)]"
+              className="shrink-0 text-xs text-muted transition-colors hover:text-[var(--ink)]"
               onClick={() => setResult(null)}
             >
               Dismiss
@@ -498,7 +591,7 @@ export default function TestToolsPage() {
               <summary className="cursor-pointer text-xs font-medium text-soft">
                 Detailed response
               </summary>
-              <pre className="mono mt-2 max-h-96 overflow-auto rounded-[5px] border border-line bg-[var(--surface-muted)] p-3 leading-5 text-soft">
+              <pre className="mono mt-2 max-h-96 overflow-auto rounded-[8px] border border-line bg-[var(--surface-muted)] p-3 leading-5 text-soft">
                 {JSON.stringify(result.details, null, 2)}
               </pre>
             </details>
@@ -507,22 +600,23 @@ export default function TestToolsPage() {
       )}
 
       {!state && !stateError && (
-        <div className="card mt-5 p-6 text-center text-sm text-muted">Loading live data…</div>
+        <div className="card mt-5 flex items-center justify-center gap-3 px-6 py-8 text-sm text-muted">
+          <span className="spinner text-[var(--accent)]" aria-hidden="true" />
+          Loading live data…
+        </div>
       )}
 
       {state && (
-        <div className="mt-5 space-y-5">
+        <div className="stagger mt-5 space-y-5">
           <section className="card overflow-hidden">
-            <div className="flex flex-wrap items-end justify-between gap-2 border-b border-line px-5 py-4">
+            <div className="flex flex-wrap items-end justify-between gap-2 border-b border-line px-5 py-4 sm:px-6">
               <div>
-                <h2 className="text-sm font-semibold text-ink">Provider quotas</h2>
+                <h2 className="text-[15px] font-semibold text-ink">Provider quotas</h2>
                 <p className="mt-0.5 text-xs text-muted">
                   Current usage and remaining capacity for the month.
                 </p>
               </div>
-              <p className="text-xs text-muted tabular-nums">
-                Fetched {formatTime(state.fetchedAt)}
-              </p>
+              <p className="text-xs text-muted tabular-nums">Fetched {formatTime(state.fetchedAt)}</p>
             </div>
 
             <div className="overflow-x-auto">
@@ -539,50 +633,63 @@ export default function TestToolsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {state.quotas.map((q) => (
-                    <tr key={q.id}>
-                      <td className="font-medium text-[var(--ink)]">{q.name}</td>
-                      <td>
-                        <span className={q.active ? "badge badge-success" : "badge badge-neutral"}>
-                          {q.active ? "Active" : "Inactive"}
-                        </span>
-                      </td>
-                      <td>
-                        <span
-                          className={
-                            q.subscriptionStatus === "ACTIVE"
-                              ? "badge badge-accent"
-                              : "badge badge-neutral"
-                          }
+                  {state.quotas.map((q) => {
+                    const pct = Math.min(100, Math.round((q.used / Math.max(1, q.monthlyQuota)) * 100));
+                    const barTone =
+                      q.remaining === 0 ? "progress-danger" : pct >= 70 ? "progress-warning" : "";
+                    return (
+                      <tr key={q.id}>
+                        <td className="whitespace-nowrap font-medium text-[var(--ink)]">{q.name}</td>
+                        <td>
+                          <span className={q.active ? "badge badge-success" : "badge badge-neutral"}>
+                            {q.active && <span className="dot" aria-hidden="true" />}
+                            {q.active ? "Active" : "Inactive"}
+                          </span>
+                        </td>
+                        <td>
+                          <span
+                            className={
+                              q.subscriptionStatus === "ACTIVE"
+                                ? "badge badge-accent"
+                                : "badge badge-neutral"
+                            }
+                          >
+                            {q.subscriptionStatus === "ACTIVE" ? "Subscribed" : "Inactive"}
+                          </span>
+                        </td>
+                        <td>
+                          <div className="flex items-center gap-3">
+                            <span className="whitespace-nowrap tabular-nums text-[var(--ink)]">
+                              {q.used} / {q.monthlyQuota}
+                            </span>
+                            <span className={`progress h-1 w-14 shrink-0 ${barTone}`}>
+                              <span style={{ width: `${pct}%` }} />
+                            </span>
+                          </div>
+                        </td>
+                        <td
+                          className={`font-semibold tabular-nums ${
+                            q.remaining === 0 ? "text-[var(--danger)]" : "text-[var(--ink)]"
+                          }`}
                         >
-                          {q.subscriptionStatus === "ACTIVE" ? "Subscribed" : "Inactive"}
-                        </span>
-                      </td>
-                      <td className="tabular-nums">
-                        {q.used} / {q.monthlyQuota}
-                      </td>
-                      <td
-                        className={`font-semibold tabular-nums ${
-                          q.remaining === 0 ? "text-[var(--danger)]" : "text-[var(--ink)]"
-                        }`}
-                      >
-                        {q.remaining}
-                      </td>
-                      <td className="whitespace-nowrap text-xs text-muted">
-                        {formatDateTime(q.quotaResetAt)}
-                      </td>
-                      <td className="whitespace-nowrap text-xs">
-                        <span
-                          className={
-                            q.failedNotifications > 0 ? "text-[var(--danger)]" : "text-muted"
-                          }
-                        >
-                          {q.failedNotifications} failed
-                        </span>
-                        <span className="text-muted"> · {q.pendingNotifications} pending</span>
-                      </td>
-                    </tr>
-                  ))}
+                          {q.remaining}
+                        </td>
+                        <td className="whitespace-nowrap text-xs text-muted">
+                          {formatDateTime(q.quotaResetAt)}
+                        </td>
+                        <td className="whitespace-nowrap text-xs">
+                          <span
+                            className={
+                              q.failedNotifications > 0 ? "text-[var(--danger)]" : "text-muted"
+                            }
+                          >
+                            {q.failedNotifications} failed
+                          </span>
+                          <span className="text-muted"> · {q.pendingNotifications} pending</span>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -590,9 +697,9 @@ export default function TestToolsPage() {
 
           <div className="grid gap-5 lg:grid-cols-2">
             <section className="card">
-              <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+              <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
                 <div>
-                  <h2 className="text-sm font-semibold text-ink">Pending allocations</h2>
+                  <h2 className="text-[15px] font-semibold text-ink">Pending allocations</h2>
                   <p className="mt-0.5 text-xs text-muted">
                     Leads held because a required provider was ineligible.
                   </p>
@@ -606,7 +713,7 @@ export default function TestToolsPage() {
                 </span>
               </div>
 
-              <div className="p-5">
+              <div className="p-5 sm:p-6">
                 {state.pendingAllocations.length === 0 ? (
                   <p className="text-[13px] text-muted">No pending allocations.</p>
                 ) : (
@@ -631,9 +738,9 @@ export default function TestToolsPage() {
             </section>
 
             <section className="card">
-              <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+              <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
                 <div>
-                  <h2 className="text-sm font-semibold text-ink">Failed notifications</h2>
+                  <h2 className="text-[15px] font-semibold text-ink">Failed notifications</h2>
                   <p className="mt-0.5 text-xs text-muted">
                     Leads remain assigned. Retry only re-sends the email.
                   </p>
@@ -647,7 +754,7 @@ export default function TestToolsPage() {
                 </span>
               </div>
 
-              <div className="p-5">
+              <div className="p-5 sm:p-6">
                 {state.failedNotifications.length === 0 ? (
                   <p className="text-[13px] text-muted">No failed notifications.</p>
                 ) : (
@@ -672,10 +779,10 @@ export default function TestToolsPage() {
             </section>
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid gap-5 xl:grid-cols-2">
             <section className="card overflow-hidden">
-              <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
-                <h2 className="text-sm font-semibold text-ink">Payment records</h2>
+              <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
+                <h2 className="text-[15px] font-semibold text-ink">Payment records</h2>
                 <span className="badge badge-neutral">{state.payments.length}</span>
               </div>
               <div className="overflow-x-auto">
@@ -691,7 +798,7 @@ export default function TestToolsPage() {
                   <tbody>
                     {state.payments.length === 0 ? (
                       <tr>
-                        <td colSpan={4} className="text-center text-xs text-[var(--muted)]">
+                        <td colSpan={4} className="py-8 text-center text-xs text-[var(--muted)]">
                           No payments recorded.
                         </td>
                       </tr>
@@ -715,8 +822,8 @@ export default function TestToolsPage() {
             </section>
 
             <section className="card overflow-hidden">
-              <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
-                <h2 className="text-sm font-semibold text-ink">Webhook event history</h2>
+              <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
+                <h2 className="text-[15px] font-semibold text-ink">Webhook event history</h2>
                 <span className="badge badge-neutral">{state.recentEvents.length}</span>
               </div>
               <div className="overflow-x-auto">
@@ -732,7 +839,7 @@ export default function TestToolsPage() {
                   <tbody>
                     {state.recentEvents.length === 0 ? (
                       <tr>
-                        <td colSpan={4} className="text-center text-xs text-[var(--muted)]">
+                        <td colSpan={4} className="py-8 text-center text-xs text-[var(--muted)]">
                           No webhook deliveries recorded.
                         </td>
                       </tr>
@@ -771,18 +878,27 @@ function SectionHeader({
   index,
   title,
   description,
+  icon,
 }: {
   index: string;
   title: string;
   description: string;
+  icon: React.ReactNode;
 }) {
   return (
-    <div className="flex items-start gap-3 border-b border-line px-5 py-4">
-      <span className="mono mt-0.5 font-semibold text-[var(--muted-light)]">{index}</span>
-      <div>
-        <h2 className="text-sm font-semibold text-ink">{title}</h2>
-        <p className="mt-0.5 text-xs leading-5 text-muted">{description}</p>
+    <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-5 sm:px-6">
+      <div className="flex items-start gap-3.5">
+        <span className="step-mark font-display" aria-hidden="true">
+          {index}
+        </span>
+        <div>
+          <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
+          <p className="mt-1 max-w-xl text-xs leading-5 text-muted">{description}</p>
+        </div>
       </div>
+      <span className="action-icon" aria-hidden="true">
+        {icon}
+      </span>
     </div>
   );
 }
@@ -795,4 +911,32 @@ function PaymentBadge({ status }: { status: string }) {
         ? "badge badge-danger"
         : "badge badge-neutral";
   return <span className={tone}>{status}</span>;
+}
+
+function UsersIcon() {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-4 w-4">
+      <circle cx="8" cy="7.2" r="2.5" />
+      <path d="M3.2 15.8c.4-2.4 2.1-3.8 4.8-3.8s4.4 1.4 4.8 3.8" strokeLinecap="round" />
+      <path d="M15 4.5v5M12.5 7H17.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function CardIcon() {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-4 w-4">
+      <rect x="2.5" y="4.5" width="15" height="11" rx="2" />
+      <path d="M2.5 8.3h15M5.5 12.4h3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function RetryIcon() {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-4 w-4">
+      <path d="M16.2 10a6.2 6.2 0 1 1-1.9-4.45" strokeLinecap="round" />
+      <path d="M16.4 3.4v3.9h-3.9" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
 }
