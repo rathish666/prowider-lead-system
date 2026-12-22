@@ -137,13 +137,13 @@ export default function DashboardPage() {
 
   return (
     <div>
-      <div className="mb-7 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="eyebrow">Operations</p>
-          <h1 className="font-display mt-3 text-[42px] leading-none text-ink sm:text-[48px]">
+          <h1 className="mt-2.5 text-[32px] font-semibold leading-tight tracking-[-0.03em] text-ink sm:text-[38px]">
             Provider dashboard
           </h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-muted">
+          <p className="mt-2.5 max-w-xl text-[15px] leading-7 text-muted">
             Lead volume, quota usage and remaining capacity across all eight providers.
           </p>
         </div>
@@ -153,8 +153,10 @@ export default function DashboardPage() {
             <span className="live-dot" aria-hidden="true" />
             Live
           </span>
-          <span>Auto-refresh · 2s</span>
-          {snapshot && <span className="tabular-nums">Updated {formatDate(snapshot.generatedAt)}</span>}
+          <span>Refreshes every 2 seconds</span>
+          {snapshot && (
+            <span className="tabular-nums">Updated {formatDate(snapshot.generatedAt)}</span>
+          )}
         </div>
       </div>
 
@@ -178,7 +180,6 @@ export default function DashboardPage() {
             value={totalLeads}
             hint="Total assignments across providers"
             icon={<LeadsIcon />}
-            feature
           />
           <SummaryCard
             label="Pending allocations"
@@ -206,7 +207,7 @@ export default function DashboardPage() {
                   <div className="skeleton h-3 w-24" />
                   <div className="skeleton h-8 w-8 rounded-[8px]" />
                 </div>
-                <div className="skeleton mt-4 h-10 w-20" />
+                <div className="skeleton mt-4 h-8 w-16" />
                 <div className="skeleton mt-3 h-3 w-36" />
               </div>
             ))}
@@ -227,14 +228,14 @@ export default function DashboardPage() {
             {[0, 1].map((i) => (
               <div key={i} className="card p-5">
                 <div className="flex items-center gap-3">
-                  <div className="skeleton h-10 w-10 rounded-[10px]" />
+                  <div className="skeleton h-10 w-10 rounded-[9px]" />
                   <div>
                     <div className="skeleton h-4 w-28" />
                     <div className="skeleton mt-2 h-3 w-36" />
                   </div>
                 </div>
-                <div className="skeleton mt-5 h-[66px] w-full rounded-[9px]" />
-                <div className="skeleton mt-4 h-[5px] w-full" />
+                <div className="skeleton mt-5 h-[62px] w-full rounded-[8px]" />
+                <div className="skeleton mt-4 h-[6px] w-full" />
                 <div className="mt-5 space-y-3">
                   <div className="skeleton h-16 w-full" />
                   <div className="skeleton h-16 w-full" />
@@ -298,7 +299,7 @@ export default function DashboardPage() {
               </select>
             </div>
 
-            <div className="flex items-center gap-3 pb-1">
+            <div className="flex items-center gap-3 pb-2.5">
               <span className="text-xs text-muted tabular-nums">
                 {filteredTotal} {filteredTotal === 1 ? "lead" : "leads"}
               </span>
@@ -325,12 +326,14 @@ export default function DashboardPage() {
           return (
             <section key={p.id} className="card card-hover flex flex-col" data-provider-id={p.id}>
               <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
-                <div className="flex min-w-0 items-start gap-3.5">
-                  <span className="provider-mark font-display" aria-hidden="true">
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="provider-mark" aria-hidden="true">
                     {String(p.id).padStart(2, "0")}
                   </span>
                   <div className="min-w-0">
-                    <h2 className="font-display text-[23px] leading-none text-ink">{p.name}</h2>
+                    <h2 className="text-[17px] font-semibold leading-tight tracking-[-0.01em] text-ink">
+                      {p.name}
+                    </h2>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {p.services.map((s) => (
                         <span key={s} className="badge badge-neutral">
@@ -515,37 +518,41 @@ function SummaryCard({
   hint,
   icon,
   tone = "default",
-  feature = false,
 }: {
   label: string;
   value: number;
   hint: string;
   icon: React.ReactNode;
   tone?: "default" | "warning" | "danger";
-  feature?: boolean;
 }) {
-  const valueColor = feature
-    ? "text-[#f8f4ec]"
-    : tone === "danger"
+  const valueColor =
+    tone === "danger"
       ? "text-[var(--danger)]"
       : tone === "warning"
         ? "text-[var(--warning)]"
         : "text-ink";
 
+  const tileClass =
+    tone === "danger"
+      ? "icon-tile icon-tile-danger"
+      : tone === "warning"
+        ? "icon-tile icon-tile-warning"
+        : "icon-tile";
+
   return (
-    <div className={`card card-hover p-5 ${feature ? "stat-feature" : ""}`}>
+    <div className="card card-hover p-5">
       <div className="flex items-start justify-between gap-3">
-        <p className={`stat-label ${feature ? "text-white/60" : ""}`}>{label}</p>
-        <span className={`icon-tile ${feature ? "icon-tile-light" : ""}`} aria-hidden="true">
+        <p className="text-xs font-medium text-muted">{label}</p>
+        <span className={tileClass} aria-hidden="true">
           {icon}
         </span>
       </div>
-      <p className={`font-display mt-4 text-[42px] leading-none ${valueColor}`}>
+      <p
+        className={`mt-3 text-[30px] font-semibold leading-none tracking-[-0.02em] tabular-nums ${valueColor}`}
+      >
         <AnimatedNumber value={value} />
       </p>
-      <p className={`mt-3 text-xs leading-5 ${feature ? "text-white/55" : "text-muted"}`}>
-        {hint}
-      </p>
+      <p className="mt-2.5 text-xs leading-5 text-muted">{hint}</p>
     </div>
   );
 }

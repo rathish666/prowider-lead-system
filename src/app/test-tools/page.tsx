@@ -278,11 +278,13 @@ export default function TestToolsPage() {
 
   if (!authed) {
     return (
-      <div className="mx-auto max-w-sm animate-rise">
+      <div className="mx-auto max-w-sm animate-rise py-6">
         <div className="text-center">
           <p className="eyebrow justify-center">Restricted area</p>
-          <h1 className="font-display mt-4 text-[38px] leading-none text-ink">Admin access</h1>
-          <p className="mt-3 text-sm leading-6 text-muted">
+          <h1 className="mt-2.5 text-[30px] font-semibold leading-tight tracking-[-0.03em] text-ink">
+            Admin access
+          </h1>
+          <p className="mt-2.5 text-sm leading-6 text-muted">
             Sign in to run lead, payment and webhook simulations against the live database.
           </p>
         </div>
@@ -331,13 +333,13 @@ export default function TestToolsPage() {
 
   return (
     <div>
-      <div className="mb-7 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="eyebrow">Quality assurance</p>
-          <h1 className="font-display mt-3 text-[42px] leading-none text-ink sm:text-[48px]">
+          <h1 className="mt-2.5 text-[32px] font-semibold leading-tight tracking-[-0.03em] text-ink sm:text-[38px]">
             Testing panel
           </h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-muted">
+          <p className="mt-2.5 max-w-xl text-[15px] leading-7 text-muted">
             Exercise every requirement without Postman. All results come from the live database.
           </p>
         </div>
@@ -371,7 +373,7 @@ export default function TestToolsPage() {
       )}
 
       <div className="stagger grid gap-5 lg:grid-cols-2">
-        <section className="card card-hover">
+        <section className="card">
           <SectionHeader
             index="1"
             title="Lead generation"
@@ -409,7 +411,7 @@ export default function TestToolsPage() {
 
             <div className="mt-5 flex flex-wrap gap-2">
               <button
-                className="btn btn-primary min-w-[150px]"
+                className="btn btn-primary min-w-[146px]"
                 disabled={!!busy}
                 onClick={() => generate(1)}
               >
@@ -423,7 +425,7 @@ export default function TestToolsPage() {
                 )}
               </button>
               <button
-                className="btn btn-secondary min-w-[196px]"
+                className="btn btn-secondary min-w-[192px]"
                 disabled={!!busy}
                 onClick={() => generate(10)}
               >
@@ -437,7 +439,7 @@ export default function TestToolsPage() {
                 )}
               </button>
               <button
-                className="btn btn-secondary min-w-[196px]"
+                className="btn btn-secondary min-w-[192px]"
                 disabled={!!busy}
                 onClick={() => generate(20)}
               >
@@ -454,7 +456,7 @@ export default function TestToolsPage() {
           </div>
         </section>
 
-        <section className="card card-hover">
+        <section className="card">
           <SectionHeader
             index="2"
             title="Payments & webhooks"
@@ -502,7 +504,7 @@ export default function TestToolsPage() {
           </div>
         </section>
 
-        <section className="card card-hover lg:col-span-2">
+        <section className="card lg:col-span-2">
           <SectionHeader
             index="3"
             title="Recovery & retry"
@@ -591,7 +593,7 @@ export default function TestToolsPage() {
               <summary className="cursor-pointer text-xs font-medium text-soft">
                 Detailed response
               </summary>
-              <pre className="mono mt-2 max-h-96 overflow-auto rounded-[8px] border border-line bg-[var(--surface-muted)] p-3 leading-5 text-soft">
+              <pre className="mono mt-2 max-h-96 overflow-auto rounded-[8px] border border-line bg-white/80 p-3 leading-5 text-soft">
                 {JSON.stringify(result.details, null, 2)}
               </pre>
             </details>
@@ -662,7 +664,7 @@ export default function TestToolsPage() {
                             <span className="whitespace-nowrap tabular-nums text-[var(--ink)]">
                               {q.used} / {q.monthlyQuota}
                             </span>
-                            <span className={`progress h-1 w-14 shrink-0 ${barTone}`}>
+                            <span className={`progress h-1.5 w-14 shrink-0 ${barTone}`}>
                               <span style={{ width: `${pct}%` }} />
                             </span>
                           </div>
@@ -806,7 +808,7 @@ export default function TestToolsPage() {
                       state.payments.map((p) => (
                         <tr key={p.id}>
                           <td className="mono">{p.eventId}</td>
-                          <td>{p.providerName}</td>
+                          <td className="whitespace-nowrap">{p.providerName}</td>
                           <td className="whitespace-nowrap tabular-nums">
                             {p.currency} {p.amount}
                           </td>
@@ -856,7 +858,7 @@ export default function TestToolsPage() {
                               {ev.signatureValid ? "Valid" : "Invalid"}
                             </span>
                           </td>
-                          <td className="mono">{ev.outcome}</td>
+                          <td className="mono whitespace-nowrap">{ev.outcome}</td>
                           <td className="whitespace-nowrap text-xs text-muted">
                             {formatTime(ev.receivedAt)}
                           </td>
@@ -888,7 +890,7 @@ function SectionHeader({
   return (
     <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-5 sm:px-6">
       <div className="flex items-start gap-3.5">
-        <span className="step-mark font-display" aria-hidden="true">
+        <span className="step-mark" aria-hidden="true">
           {index}
         </span>
         <div>

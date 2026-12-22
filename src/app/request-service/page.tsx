@@ -34,6 +34,12 @@ const COVERAGE = [
   { service: "Plumbing & electrical works", providers: "All providers" },
 ];
 
+const STATS = [
+  { value: "8", label: "Service providers" },
+  { value: "3", label: "Matches per lead" },
+  { value: "10", label: "Leads per provider / month" },
+];
+
 export default function RequestServicePage() {
   const [form, setForm] = useState({
     customerName: "",
@@ -81,32 +87,37 @@ export default function RequestServicePage() {
 
   return (
     <div>
-      <section className="hero animate-rise">
-        <div className="relative z-10 px-7 pb-28 pt-10 sm:px-12 sm:pb-32 sm:pt-14">
-          <p className="eyebrow eyebrow-light">Customer enquiry</p>
-          <h1 className="font-display mt-4 max-w-[14ch] text-[42px] leading-[1.02] text-[#f8f4ec] sm:text-[58px]">
-            Find the right provider for the job.
+      <header className="mb-8 flex flex-col gap-6 border-b border-line pb-7 lg:flex-row lg:items-end lg:justify-between">
+        <div className="max-w-xl">
+          <p className="eyebrow">New enquiry</p>
+          <h1 className="mt-2.5 text-[32px] font-semibold leading-tight tracking-[-0.03em] text-ink sm:text-[38px]">
+            Request a service
           </h1>
-          <p className="mt-5 max-w-xl text-[15px] leading-7 text-[#c5d3d6]">
+          <p className="mt-3 text-[15px] leading-7 text-muted">
             Tell us what you need. Your enquiry is validated, saved, and matched with three
             suitable providers in one step.
           </p>
-
-          <div className="mt-9 grid max-w-lg grid-cols-3 gap-5 border-t border-white/15 pt-5">
-            <HeroFact value="8" label="Service providers" />
-            <HeroFact value="3" label="Service types" />
-            <HeroFact value="3" label="Matches per enquiry" />
-          </div>
         </div>
-      </section>
 
-      <div className="relative z-10 -mt-16 grid gap-6 sm:-mt-20 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <dl className="flex shrink-0 flex-wrap gap-x-7 gap-y-4">
+          {STATS.map((stat, index) => (
+            <div
+              key={stat.label}
+              className={index === 0 ? "" : "border-l border-line pl-7"}
+            >
+              <dd className="text-[24px] font-semibold leading-none tracking-[-0.02em] text-ink tabular-nums">
+                {stat.value}
+              </dd>
+              <dt className="mt-1.5 text-xs text-muted">{stat.label}</dt>
+            </div>
+          ))}
+        </dl>
+      </header>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_336px]">
         <div>
-          <form
-            onSubmit={onSubmit}
-            className="card overflow-hidden shadow-[0_34px_70px_-42px_rgba(20,26,29,0.45)]"
-          >
-            <div className="flex items-center justify-between gap-3 border-b border-line px-6 py-5 sm:px-7">
+          <form onSubmit={onSubmit} className="card overflow-hidden">
+            <div className="flex items-center justify-between gap-3 border-b border-line px-6 py-4">
               <div>
                 <h2 className="text-[15px] font-semibold text-ink">Enquiry details</h2>
                 <p className="mt-0.5 text-xs text-muted">All fields are required.</p>
@@ -114,7 +125,7 @@ export default function RequestServicePage() {
               <span className="badge badge-neutral">About a minute</span>
             </div>
 
-            <div className="space-y-5 p-6 sm:p-7">
+            <div className="space-y-5 p-6">
               <div className="grid gap-5 sm:grid-cols-2">
                 <div>
                   <label htmlFor="customerName" className="label">
@@ -205,26 +216,26 @@ export default function RequestServicePage() {
                   <span className="tabular-nums">{form.description.length} / 2000</span>
                 </div>
               </div>
+            </div>
 
-              <div className="flex flex-col gap-3 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
-                <p className="max-w-xs text-xs leading-5 text-muted">
-                  The same mobile number can enquire once per service type.
-                </p>
-                <button
-                  type="submit"
-                  className="btn btn-primary min-w-[152px]"
-                  disabled={submitting}
-                >
-                  {submitting ? (
-                    <>
-                      <span className="spinner" aria-hidden="true" />
-                      Submitting…
-                    </>
-                  ) : (
-                    "Submit enquiry"
-                  )}
-                </button>
-              </div>
+            <div className="flex flex-col gap-3 border-t border-line bg-[var(--surface-muted)] px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="max-w-xs text-xs leading-5 text-muted">
+                The same mobile number can enquire once per service type.
+              </p>
+              <button
+                type="submit"
+                className="btn btn-primary min-w-[150px]"
+                disabled={submitting}
+              >
+                {submitting ? (
+                  <>
+                    <span className="spinner" aria-hidden="true" />
+                    Submitting…
+                  </>
+                ) : (
+                  "Submit enquiry"
+                )}
+              </button>
             </div>
           </form>
 
@@ -274,7 +285,7 @@ export default function RequestServicePage() {
                         Enquiry #{result.enquiryId} saved — pending allocation
                       </p>
                       <p className="mt-1 text-sm leading-6 text-soft">{result.pendingReason}</p>
-                      <p className="mt-2.5 rounded-[8px] border border-line bg-[var(--surface-muted)] px-3 py-2 text-xs leading-5 text-muted">
+                      <p className="mt-2.5 rounded-[8px] border border-line bg-white/70 px-3 py-2 text-xs leading-5 text-muted">
                         No allocation rule was broken. The lead will be distributed automatically
                         once the required providers become eligible again.
                       </p>
@@ -287,12 +298,12 @@ export default function RequestServicePage() {
         </div>
 
         <aside className="space-y-5">
-          <section className="card card-hover p-5 sm:p-6">
-            <h2 className="text-[15px] font-semibold text-ink">How distribution works</h2>
+          <section className="card p-5 sm:p-6">
+            <h2 className="text-[15px] font-semibold text-ink">What happens next</h2>
             <ol className="mt-5 space-y-5">
               {STEPS.map((step, index) => (
-                <li key={step.title} className="flex gap-4">
-                  <span className="font-display w-4 shrink-0 text-[24px] leading-none text-[var(--brass)]">
+                <li key={step.title} className="flex gap-3.5">
+                  <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border border-line bg-[var(--surface-muted)] text-[11px] font-semibold text-soft tabular-nums">
                     {index + 1}
                   </span>
                   <div>
@@ -304,7 +315,7 @@ export default function RequestServicePage() {
             </ol>
           </section>
 
-          <section className="card card-hover p-5 sm:p-6">
+          <section className="card p-5 sm:p-6">
             <h2 className="text-[15px] font-semibold text-ink">Service coverage</h2>
             <ul className="mt-3 divide-line">
               {COVERAGE.map((item) => (
@@ -324,17 +335,6 @@ export default function RequestServicePage() {
           </section>
         </aside>
       </div>
-    </div>
-  );
-}
-
-function HeroFact({ value, label }: { value: string; label: string }) {
-  return (
-    <div>
-      <p className="font-display text-[30px] leading-none text-[#f8f4ec] sm:text-[34px]">{value}</p>
-      <p className="mt-2 text-[10px] font-medium uppercase leading-4 tracking-[0.14em] text-[#9fb4b8]">
-        {label}
-      </p>
     </div>
   );
 }
