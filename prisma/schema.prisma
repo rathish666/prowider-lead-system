@@ -1,0 +1,168 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Service {
+  id               Int               @id
+  name             String
+  description      String
+  rule             AllocationRule?
+  enquiries        Enquiry[]
+  providerServices ProviderService[]
+}
+
+model Provider {
+  id            Int              @id
+  name          String
+  email         String
+  active        Boolean          @default(true)
+  monthlyQuota  Int              @default(10)
+  quotaResetAt  DateTime         @default(now())
+  services      ProviderService[]
+  assignments   LeadAssignment[]
+  payments      Payment[]
+  subscription  Subscription?
+  notifications Notification[]
+}
+
+model ProviderService {
+  providerId Int
+  serviceId  Int
+  provider   Provider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  service    Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([providerId, serviceId])
+}
+
+/// Persisted allocation rules. One row per service.
+/// `cursor` is the persistent round-robin position inside `poolProviderIds`.
+model AllocationRule {
+  id                   Int      @id @default(autoincrement())
+  serviceId            Int      @unique
+  service              Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  mandatoryProviderIds Int[]
+  poolProviderIds      Int[]
+  slotsFromPool        Int
+  cursor               Int      @default(0)
+  description          String
+}
+
+enum EnquiryStatus {
+  ASSIGNED
+  PENDING_ALLOCATION
+}
+
+model Enquiry {
+  id            Int              @id @default(autoincrement())
+  customerName  String
+  mobile        String
+  city          String
+  description   String
+  serviceId     Int
+  service       Service          @relation(fields: [serviceId], references: [id])
+  status        EnquiryStatus    @default(PENDING_ALLOCATION)
+  pendingReason String?
+  createdAt     DateTime         @default(now())
+  assignments   LeadAssignment[]
+
+  // Duplicate rule enforced at database level: same mobile + same service only once.
+  @@unique([mobile, serviceId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model LeadAssignment {
+  id          Int        @id @default(autoincrement())
+  enquiryId   Int
+  providerId  Int
+  enquiry     Enquiry    @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  provider    Provider   @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  assignedAt  DateTime   @default(now())
+  notification Notification?
+
+  // A provider can never receive the same lead twice.
+  @@unique([enquiryId, providerId])
+  @@index([providerId, assignedAt])
+  @@index([enquiryId])
+}
+
+enum SubscriptionStatus {
+  INACTIVE
+  ACTIVE
+}
+
+model Subscription {
+  id          Int                @id @default(autoincrement())
+  providerId  Int                @unique
+  provider    Provider           @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  status      SubscriptionStatus @default(INACTIVE)
+  plan        String             @default("monthly")
+  activatedAt DateTime?
+  updatedAt   DateTime           @updatedAt
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+model Payment {
+  id         Int           @id @default(autoincrement())
+  providerId Int
+  provider   Provider      @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  eventId    String        @unique
+  amount     Int           @default(999)
+  currency   String        @default("INR")
+  status     PaymentStatus @default(PENDING)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+  events     PaymentEvent[]
+
+  @@index([providerId])
+}
+
+/// Audit log of every webhook delivery.
+/// `processedKey` is set (to the gateway eventId) only when the event was accepted
+/// and processed. Its unique constraint guarantees an event is applied at most once.
+model PaymentEvent {
+  id             Int      @id @default(autoincrement())
+  eventId        String
+  processedKey   String?  @unique
+  paymentId      Int?
+  payment        Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  providerId     Int?
+  payload        Json
+  signatureValid Boolean
+  processed      Boolean  @default(false)
+  outcome        String
+  receivedAt     DateTime @default(now())
+
+  @@index([eventId])
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model Notification {
+  id           Int                @id @default(autoincrement())
+  assignmentId Int                @unique
+  assignment   LeadAssignment     @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  providerId   Int
+  provider     Provider           @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  status       NotificationStatus @default(PENDING)
+  attempts     Int                @default(0)
+  lastError    String?
+  sentAt       DateTime?
+  createdAt    DateTime           @default(now())
+
+  @@index([status])
+}
